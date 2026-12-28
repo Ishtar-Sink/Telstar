@@ -1,0 +1,22 @@
+.root {
+  display: flex;
+  flex: 1;
+  gap: var(--s2);
+  /* `safe`: quando os canais não cabem, a rolagem ainda alcança o primeiro. */
+  justify-content: safe center;
+  /* Uma área com rolagem encolhe até sumir; este é o mínimo com os controles ainda usáveis. */
+  min-height: calc(var(--space) * 104);
+  box-sizing: border-box;
+  padding: var(--s1) var(--s4) var(--s4);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.divider {
+  flex: none;
+  align-self: center;
+  width: calc(var(--space) / 2);
+  height: 40%;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}

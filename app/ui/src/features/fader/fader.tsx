@@ -1,0 +1,54 @@
+import type { CSSProperties } from 'react';
+
+import type { Mix } from '../../shared/contract';
+import { percent } from '../../shared/format';
+import { useOptimisticValue } from '../../shared/hooks/use-optimistic-value';
+import { PeakMeter } from '../meters/peak-meter';
+import styles from './fader.module.css';
+import { useFaderGestures } from './use-fader-gestures';
+
+export interface FaderProps {
+  /** Nome lido por leitores de tela, como "Chat na live". */
+  label: string;
+  target: string;
+  mix: Mix;
+  volume: number;
+  muted: boolean;
+  onVolumeChange: (volume: number) => Promise<void>;
+}
+
+export function Fader({ label, target, mix, volume, muted, onVolumeChange }: FaderProps) {
+  const control = useOptimisticValue(volume, onVolumeChange);
+  const { slider, thumb, handlers } = useFaderGestures(control);
+  const shown = percent(control.value);
+
+  return (
+    <div className={styles.root} data-muted={muted || undefined}>
+      <div className={styles.lane}>
+        <div
+          ref={slider}
+          className={styles.slider}
+          style={{ '--position': control.value } as CSSProperties}
+          role="slider"
+          tabIndex={0}
+          aria-label={label}
+          aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(control.value * 100)}
+          aria-valuetext={muted ? `${shown}, mudo` : shown}
+          title="Dois cliques voltam para 70%"
+          {...handlers}
+        >
+          <span className={styles.track} />
+          <span className={styles.fill} />
+          <span ref={thumb} className={styles.thumb} />
+        </div>
+        <PeakMeter target={target} mix={mix} />
+      </div>
+      <span className={styles.value} aria-hidden="true">
+        {shown}
+      </span>
+    </div>
+  );
+}

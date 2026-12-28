@@ -1,0 +1,291 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Level, MixLevels};
+
+/// Alvo reservado: o controle geral de cada mixagem.
+pub const MASTER: &str = "master";
+
+pub type ChannelId = String;
+pub type DeviceId = String;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mix {
+    /// O que o usuário ouve.
+    Monitor,
+    /// O que a transmissão ouve.
+    Stream,
+}
+
+impl Mix {
+    pub const ALL: [Mix; 2] = [Mix::Monitor, Mix::Stream];
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChannelKind {
+    Application,
+    Microphone,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Channel {
+    pub id: ChannelId,
+    pub name: String,
+    /// Cor em `#rrggbb`.
+    pub color: String,
+    pub kind: ChannelKind,
+    pub levels: MixLevels,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DeviceRole {
+    /// Cabo virtual onde os programas tocam; dele o motor captura cada programa.
+    Sink,
+    /// Caixas ou fone do usuário.
+    Monitor,
+    /// Cabo virtual que o OBS captura.
+    Stream,
+    /// Microfone físico.
+    Microphone,
+    /// Cabo virtual que aparece como microfone para Discord e jogos.
+    VirtualMicrophone,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Devices {
+    pub sink: Option<DeviceId>,
+    pub monitor: Option<DeviceId>,
+    pub stream: Option<DeviceId>,
+    pub microphone: Option<DeviceId>,
+    pub virtual_microphone: Option<DeviceId>,
+}
+
+impl Devices {
+    pub fn get(&self, role: DeviceRole) -> Option<&DeviceId> {
+        match role {
+            DeviceRole::Sink => self.sink.as_ref(),
+            DeviceRole::Monitor => self.monitor.as_ref(),
+            DeviceRole::Stream => self.stream.as_ref(),
+            DeviceRole::Microphone => self.microphone.as_ref(),
+            DeviceRole::VirtualMicrophone => self.virtual_microphone.as_ref(),
+        }
+    }
+
+    pub(crate) fn set(&mut self, role: DeviceRole, id: Option<DeviceId>) {
+        let slot = match role {
+            DeviceRole::Sink => &mut self.sink,
+            DeviceRole::Monitor => &mut self.monitor,
+            DeviceRole::Stream => &mut self.stream,
+            DeviceRole::Microphone => &mut self.microphone,
+            DeviceRole::VirtualMicrophone => &mut self.virtual_microphone,
+        };
+        *slot = id;
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MicrophoneProcessing {
+    pub noise_suppression: bool,
+    pub gate_enabled: bool,
+    /// Abaixo deste nível, em dBFS, o gate fecha.
+    pub gate_threshold_db: f32,
+}
+
+impl Default for MicrophoneProcessing {
+    fn default() -> Self {
+        Self { noise_suppression: true, gate_enabled: false, gate_threshold_db: -45.0 }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OverlayPosition {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    BottomLeft,
+    BottomCenter,
+    BottomRight,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OverlaySettings {
+    pub volume_enabled: bool,
+    pub volume_position: OverlayPosition,
+    /// Cor única da barra; sem ela, a barra usa a cor de cada canal.
+    pub volume_color: Option<String>,
+    pub microphone_enabled: bool,
+    pub microphone_position: OverlayPosition,
+    pub microphone_color: String,
+    pub cue_enabled: bool,
+    /// Volume do som de mudo, de 0 a 1.
+    pub cue_volume: f32,
+}
+
+impl Default for OverlaySettings {
+    fn default() -> Self {
+        Self {
+            volume_enabled: true,
+            volume_position: OverlayPosition::TopRight,
+            volume_color: None,
+            microphone_enabled: true,
+            microphone_position: OverlayPosition::TopRight,
+            microphone_color: "#e74856".into(),
+            cue_enabled: true,
+            cue_volume: 0.6,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Behavior {
+    /// Autoriza o vigia a trocar a saída padrão do Windows para o cabo e a devolvê-la.
+    pub manage_default_device: bool,
+    pub start_with_windows: bool,
+    /// Teto do volume das caixas quando o som volta para elas sem o motor, de 0 a 1.
+    pub fallback_volume_limit: f32,
+}
+
+impl Default for Behavior {
+    fn default() -> Self {
+        Self { manage_default_device: false, start_with_windows: false, fallback_volume_limit: 0.4 }
+    }
+}
+
+/// Estado completo e persistido do mixer.
+///
+/// O geral e os canais são valores independentes: mudar um nunca altera o outro. O geral só
+/// multiplica o resultado na saída (ver [`MixerState::gain`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MixerState {
+    pub master: MixLevels,
+    pub channels: Vec<Channel>,
+    /// Canal dos programas sem rota própria.
+    pub default_channel: ChannelId,
+    /// Nome do executável em minúsculas (`discord.exe`) para o canal dele.
+    pub routes: BTreeMap<String, ChannelId>,
+    pub devices: Devices,
+    pub microphone: MicrophoneProcessing,
+    pub overlay: OverlaySettings,
+    pub behavior: Behavior,
+}
+
+/// Chave dos sons do próprio Windows em [`MixerState::routes`]: eles não vêm de um executável.
+pub const SYSTEM_SOUNDS: &str = "system-sounds";
+const SYSTEM_CHANNEL: &str = "system";
+
+impl Default for MixerState {
+    fn default() -> Self {
+        let application = |id: &str, name: &str, color: &str| Channel {
+            id: id.into(),
+            name: name.into(),
+            color: color.into(),
+            kind: ChannelKind::Application,
+            levels: MixLevels::uniform(0.7),
+        };
+        let mut microphone_levels = MixLevels::uniform(1.0);
+        // Ouvir o próprio microfone é opcional, e não a surpresa da primeira abertura.
+        microphone_levels.monitor.muted = true;
+        let mut system = application(SYSTEM_CHANNEL, "Sistema", "#94a3b8");
+        // Avisos do Windows não vazam para a transmissão sem o usuário querer.
+        system.levels.stream.muted = true;
+        Self {
+            master: MixLevels { monitor: Level::new(0.7), stream: Level::new(1.0) },
+            channels: vec![
+                application("game", "Jogo", "#10b981"),
+                application("chat", "Chat", "#38bdf8"),
+                application("media", "Mídia", "#ec4899"),
+                application("aux", "Auxiliar", "#8b5cf6"),
+                system,
+                Channel {
+                    id: "mic".into(),
+                    name: "Microfone".into(),
+                    color: "#f59e0b".into(),
+                    kind: ChannelKind::Microphone,
+                    levels: microphone_levels,
+                },
+            ],
+            default_channel: "aux".into(),
+            routes: BTreeMap::from([(SYSTEM_SOUNDS.into(), SYSTEM_CHANNEL.into())]),
+            devices: Devices::default(),
+            microphone: MicrophoneProcessing::default(),
+            overlay: OverlaySettings::default(),
+            behavior: Behavior::default(),
+        }
+    }
+}
+
+impl MixerState {
+    pub fn channel(&self, id: &str) -> Option<&Channel> {
+        self.channels.iter().find(|channel| channel.id == id)
+    }
+
+    pub fn microphone_channel(&self) -> Option<&Channel> {
+        self.channels.iter().find(|channel| channel.kind == ChannelKind::Microphone)
+    }
+
+    /// Canal em que um programa toca: a rota dele ou o canal padrão.
+    pub fn channel_for(&self, executable: &str) -> &str {
+        self.routes.get(&executable.to_lowercase()).unwrap_or(&self.default_channel)
+    }
+
+    /// Ganho final de um canal numa mixagem.
+    pub fn gain(&self, channel: &Channel, mix: Mix) -> f32 {
+        channel.levels.get(mix).gain() * self.master.get(mix).gain()
+    }
+
+    /// Ganho do microfone virtual (Discord e jogos): segue o canal na transmissão, sem o geral.
+    /// Assim, mutar o microfone vale para todos, e baixar a live não abaixa a voz no Discord.
+    pub fn virtual_microphone_gain(&self) -> f32 {
+        self.microphone_channel().map_or(0.0, |channel| channel.levels.stream.gain())
+    }
+
+    /// Ganho das caixas quando o som passa a sair direto nelas, sem o motor para atenuá-lo.
+    ///
+    /// Usa o canal de programas mais alto que o usuário ouvia, limitado pelo teto de segurança.
+    pub fn fallback_gain(&self) -> f32 {
+        let loudest = self
+            .channels
+            .iter()
+            .filter(|channel| channel.kind == ChannelKind::Application)
+            .map(|channel| self.gain(channel, Mix::Monitor))
+            .fold(0.0, f32::max);
+        loudest.min(Level::new(self.behavior.fallback_volume_limit).gain())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fallback_never_exceeds_the_safety_limit() {
+        let mut state = MixerState { master: MixLevels::uniform(1.0), ..MixerState::default() };
+        state.channels[0].levels = MixLevels::uniform(1.0);
+        assert_eq!(state.fallback_gain(), Level::new(0.4).gain());
+    }
+
+    #[test]
+    fn fallback_follows_a_quiet_mix() {
+        let state = MixerState { master: MixLevels::uniform(0.1), ..MixerState::default() };
+        assert!(state.fallback_gain() < Level::new(0.1).gain());
+    }
+
+    #[test]
+    fn saved_files_from_older_versions_still_load() {
+        let state: MixerState =
+            serde_json::from_str(r#"{"behavior":{"startWithWindows":true}}"#).unwrap();
+        assert!(state.behavior.start_with_windows);
+        assert_eq!(state.channels, MixerState::default().channels);
+    }
+}

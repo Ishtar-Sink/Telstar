@@ -1,0 +1,55 @@
+import { Headphones, Radio, Volume2, VolumeX } from 'lucide-react';
+
+import { useMixerActions } from '../../shared/backend-context';
+import type { Level, Mix } from '../../shared/contract';
+import { useOptimisticValue } from '../../shared/hooks/use-optimistic-value';
+import { Fader } from '../fader/fader';
+import { MIX_TEXTS } from './mixes';
+import styles from './mix-column.module.css';
+
+const ICONS = { monitor: Headphones, stream: Radio };
+
+interface MixColumnProps {
+  target: string;
+  name: string;
+  mix: Mix;
+  level: Level;
+}
+
+/** Um controle e o mudo dele, para uma mixagem. */
+export function MixColumn({ target, name, mix, level }: MixColumnProps) {
+  const { execute } = useMixerActions();
+  const muted = useOptimisticValue(level.muted, (next) =>
+    execute({ type: 'setMuted', target, mix, muted: next }),
+  );
+  const texts = MIX_TEXTS[mix];
+  const Icon = ICONS[mix];
+  const label = `${name} ${texts.suffix}`;
+
+  return (
+    <div className={styles.root}>
+      <span className={styles.heading} title={texts.hint}>
+        <Icon size={16} aria-hidden="true" />
+        {texts.title}
+      </span>
+      <Fader
+        label={label}
+        target={target}
+        mix={mix}
+        volume={level.volume}
+        muted={muted.value}
+        onVolumeChange={(volume) => execute({ type: 'setVolume', target, mix, volume })}
+      />
+      <button
+        type="button"
+        className={styles.mute}
+        aria-pressed={muted.value}
+        aria-label={`Silenciar ${label}`}
+        title={muted.value ? 'Ligar o som' : 'Silenciar'}
+        onClick={() => muted.change(!muted.latest())}
+      >
+        {muted.value ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}

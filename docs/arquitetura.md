@@ -1,0 +1,68 @@
+# Arquitetura do Telstar
+
+Mixer de som para Windows com duas mixagens independentes: a que você ouve (`monitor`) e a da transmissão (`stream`).
+
+## Caminho do som
+
+1. O Windows toca tudo num cabo virtual (papel `sink`), que não chega a caixa nenhuma.
+2. O motor captura **cada programa** separado, pela API oficial de captura por processo, e o entrega ao canal dele. Não há um dispositivo por canal, então os canais são ilimitados.
+3. Cada saída soma os canais com o ganho da mixagem dela: `monitor` vai para as caixas e `stream` para o cabo que o OBS captura.
+4. O microfone físico passa pela redução de ruído e pelo gate e sai também num cabo próprio (`virtualMicrophone`), que o Discord e os jogos usam.
+
+Um controle nunca move outro. O geral só multiplica o resultado: `ganho = canal³ × geral³`.
+
+## Partes
+
+| Parte | Papel |
+|---|---|
+| `crates/core` | Regras puras: estado, comandos e a porta `AudioEngine`. Sem E/S |
+| `crates/engine` | Implementa `AudioEngine` com WASAPI. O grafo e os filtros são testáveis no Linux |
+| `crates/service` | `MixerService` (estado, gravação, eventos) e a API HTTP local |
+| `crates/guardian` | O vigia: abre o app, confere a saúde e troca a saída padrão com segurança |
+| `app/src-tauri` | Casca de desktop: janela, bandeja, janelas de sobreposição e comandos para a interface |
+| `app/ui` | Interface em React com a Vega: a tela do mixer e a sobreposição |
+
+As dependências apontam para `core`. Toda mudança de estado é um `Command`, venha da interface, da API ou do controlador.
+
+## API local
+
+`http://127.0.0.1:7417`, só nesta máquina. JSON em camelCase. Pedidos com `Host` diferente de `127.0.0.1:7417` ou `localhost:7417`, ou com cabeçalho `Origin`, são recusados com 403, para que uma página aberta no navegador não controle o mixer.
+
+| Rota | O que faz |
+|---|---|
+| `GET /v1/health` | `{"audible": bool}`: verdadeiro só com `sink` e `monitor` funcionando |
+| `GET /v1/state` | O `MixerState` inteiro |
+| `GET /v1/devices` | `AudioDevice[]` |
+| `POST /v1/commands` | Recebe um `Command`; responde com o `MixerState` novo. Erro de regra: 422 com `{"error": "..."}` |
+| `GET /v1/events` | Server-Sent Events: evento `state` com o `MixerState`, um na conexão e um a cada mudança |
+
+Exemplos de comando:
+
+```json
+{"type":"adjustVolume","target":"media","mix":"monitor","delta":0.02}
+{"type":"toggleMuted","target":"mic","mix":"both"}
+{"type":"setDevice","role":"monitor","device":"{0.0.0.00000000}.{...}"}
+```
+
+Mudanças de nível vindas da API mostram a sobreposição; as feitas na própria interface, não.
+
+## Interface e Tauri
+
+Comandos (`invoke`): `get_state`, `get_devices`, `get_applications`, `get_status`, `get_meters` e `execute` (com `{command}`; devolve o estado novo).
+
+Eventos: `mixer://state` (`MixerState`), `mixer://level-feedback` (`LevelFeedback`).
+
+Janelas: `main`; `overlay-volume` e `overlay-microphone`, transparentes, sempre no topo e que não recebem clique. As três carregam o mesmo pacote e escolhem a tela pelo rótulo da janela. O Rust posiciona, mostra e esconde a janela do microfone conforme o estado e mostra a de volume a cada `level-feedback`; a página desenha o conteúdo e, na de volume, faz o esmaecer depois de 1,5 s e pede `hide_volume_overlay` ao final.
+
+## O vigia
+
+É o programa que o atalho e o início automático abrem. `telstar-guardian.exe` fica ao lado de `telstar.exe`.
+
+- Na partida, se a saída padrão for o cabo sem o motor no ar, devolve o som às caixas.
+- Abre o app e só passa a saída padrão para o cabo quando `/v1/health` responde `audible: true`.
+- Se o app cair, travar ou for encerrado, **primeiro baixa o volume das caixas** para `MixerState::fallback_gain()` e só depois as torna a saída padrão. Uma queda nunca vira som a todo volume.
+- Quando o motor volta, passa a saída para o cabo e só então devolve às caixas o volume que elas tinham.
+- Reabre o app depois de uma queda, com espera crescente. Saída normal (código 0) encerra o vigia.
+- Só mexe na saída padrão com `behavior.manageDefaultDevice` ligado e `sink` e `monitor` escolhidos.
+
+O estado fica em `%APPDATA%\dev.ishtarsink.telstar\state.json` e o registro em `%LOCALAPPDATA%\dev.ishtarsink.telstar\logs`.

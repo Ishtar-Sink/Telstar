@@ -1,0 +1,108 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::{ChannelId, DeviceId, DeviceRole, MixerState};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DeviceDirection {
+    Output,
+    Input,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioDevice {
+    pub id: DeviceId,
+    pub name: String,
+    pub direction: DeviceDirection,
+}
+
+/// Programa com sessão de áudio no cabo de entrada.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioApplication {
+    /// Nome do executável em minúsculas, a chave de `MixerState::routes`.
+    pub executable: String,
+    pub display_name: String,
+    /// Há som tocando agora.
+    pub active: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StreamHealth {
+    /// Nenhum dispositivo escolhido para o papel.
+    Unassigned,
+    Running,
+    /// Dispositivo ausente ou com erro; o motor segue tentando.
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamStatus {
+    pub role: DeviceRole,
+    pub health: StreamHealth,
+    pub detail: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineStatus {
+    pub streams: Vec<StreamStatus>,
+}
+
+impl EngineStatus {
+    /// O que os programas tocam no cabo chega aos ouvidos do usuário.
+    /// Só com isso verdadeiro o vigia pode entregar a saída padrão ao cabo.
+    pub fn is_audible(&self) -> bool {
+        [DeviceRole::Sink, DeviceRole::Monitor].iter().all(|role| {
+            self.streams
+                .iter()
+                .any(|stream| stream.role == *role && stream.health == StreamHealth::Running)
+        })
+    }
+}
+
+/// Pico recente em cada mixagem, linear, depois do ganho.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LevelPeak {
+    pub monitor: f32,
+    pub stream: f32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Meters {
+    pub master: LevelPeak,
+    pub channels: BTreeMap<ChannelId, LevelPeak>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MuteCue {
+    Muted,
+    Unmuted,
+}
+
+#[derive(Debug, Error)]
+#[error("{0}")]
+pub struct EngineError(pub String);
+
+/// Porta do motor de áudio. O serviço depende dela, nunca do WASAPI.
+pub trait AudioEngine: Send + Sync {
+    fn devices(&self) -> Result<Vec<AudioDevice>, EngineError>;
+
+    /// Leva o motor ao estado pedido. Retorna logo: abrir e fechar fluxos acontece em segundo plano.
+    fn sync(&self, state: &MixerState);
+
+    fn status(&self) -> EngineStatus;
+
+    fn applications(&self) -> Vec<AudioApplication>;
+
+    fn meters(&self) -> Meters;
+
+    /// Toca o som de mudo só na mixagem do usuário; `volume` de 0 a 1.
+    fn play_cue(&self, cue: MuteCue, volume: f32);
+}

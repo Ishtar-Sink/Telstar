@@ -1,0 +1,93 @@
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use ::wasapi::{AudioClient, Direction};
+
+use super::{
+    devices,
+    error::StreamError,
+    format::{as_bytes_mut, initialize},
+    graph::SourceFeed,
+    worker::{WorkerContext, POLL_MS},
+};
+use crate::{
+    capture_plan::ProcessId,
+    frame::{milliseconds, sanitize, Frame, SILENCE},
+    microphone::{MicrophoneChain, MicrophoneSettings},
+};
+
+const MAX_PACKET: usize = milliseconds(500);
+const MICROPHONE_STALL_LIMIT: Duration = Duration::from_secs(2);
+
+pub fn run_process(
+    process: ProcessId,
+    mut feed: SourceFeed,
+    context: &WorkerContext,
+) -> Result<(), StreamError> {
+    let client = AudioClient::new_application_loopback_client(process, true).join()?;
+    // Um programa calado pode não gerar pacotes, então a falta deles não é erro.
+    read_packets(client, None, context, |packet, has_gap| {
+        feed.write(packet);
+        if has_gap {
+            feed.record_gap();
+        }
+    })
+}
+
+pub fn run_microphone(
+    device_id: &str,
+    settings: Arc<MicrophoneSettings>,
+    mut feed: SourceFeed,
+    context: &WorkerContext,
+) -> Result<(), StreamError> {
+    let client = devices::open(device_id)?.get_iaudioclient()?;
+    let mut chain = MicrophoneChain::new(settings);
+    read_packets(client, Some(MICROPHONE_STALL_LIMIT), context, |packet, has_gap| {
+        chain.process(packet, |block| feed.write(block));
+        if has_gap {
+            feed.record_gap();
+        }
+    })
+}
+
+fn read_packets(
+    mut client: AudioClient,
+    stall_limit: Option<Duration>,
+    context: &WorkerContext,
+    mut on_packet: impl FnMut(&[Frame], bool),
+) -> Result<(), StreamError> {
+    let ready = initialize(&mut client, Direction::Capture)?;
+    let reader = client.get_audiocaptureclient()?;
+    let mut buffer = vec![SILENCE; MAX_PACKET];
+    client.start_stream()?;
+    if stall_limit.is_none() {
+        // Quem pode ficar calado conta como funcionando desde que o fluxo abriu.
+        context.pulse.beat();
+    }
+
+    let mut is_first = true;
+    let mut last_packet = Instant::now();
+    while !context.should_stop() {
+        let _ = ready.wait_for_event(POLL_MS);
+        while reader.get_next_packet_size()?.unwrap_or(0) > 0 {
+            let (count, info) = reader.read_from_device(as_bytes_mut(&mut buffer))?;
+            let packet = &mut buffer[..count as usize];
+            for sample in packet.iter_mut().flatten() {
+                *sample = sanitize(*sample);
+            }
+            // O primeiro pacote sempre vem marcado, e nele não se perdeu nada.
+            let has_gap = info.flags.data_discontinuity && !is_first;
+            is_first = false;
+            on_packet(packet, has_gap);
+            last_packet = Instant::now();
+            context.pulse.beat();
+        }
+        if stall_limit.is_some_and(|limit| last_packet.elapsed() > limit) {
+            return Err(StreamError::stalled());
+        }
+    }
+    client.stop_stream()?;
+    Ok(())
+}

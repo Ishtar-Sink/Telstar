@@ -1,0 +1,102 @@
+import { ConfirmDialog, type MenuItem } from '@ishtar-sink/vega';
+import { ArrowLeft, ArrowRight, Ellipsis, Inbox, Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+
+import { useMixerActions } from '../../shared/backend-context';
+import type { Channel } from '../../shared/contract';
+import { AnchoredMenu } from '../../shared/ui/anchored-menu';
+import { ChannelDialog, type ChannelDraft } from './channel-dialog';
+import styles from './channel-menu.module.css';
+import { neighborIndex } from './channel-order';
+
+interface ChannelMenuProps {
+  channel: Channel;
+  channels: Channel[];
+  isDefault: boolean;
+}
+
+/** Tudo o que muda num canal, menos o volume. */
+export function ChannelMenu({ channel, channels, isDefault }: ChannelMenuProps) {
+  const { execute } = useMixerActions();
+  const [openDialog, setOpenDialog] = useState<'edit' | 'remove' | null>(null);
+  const { id, name, color } = channel;
+  const close = () => setOpenDialog(null);
+
+  const moveItem = (direction: -1 | 1): MenuItem[] => {
+    const index = neighborIndex(channels, id, direction);
+    if (index === null) return [];
+    return [
+      {
+        id: direction < 0 ? 'left' : 'right',
+        label: direction < 0 ? 'Mover para a esquerda' : 'Mover para a direita',
+        icon: direction < 0 ? <ArrowLeft size={16} /> : <ArrowRight size={16} />,
+        onSelect: () => void execute({ type: 'moveChannel', id, index }),
+      },
+    ];
+  };
+
+  const items: MenuItem[] = [
+    {
+      id: 'edit',
+      label: 'Nome e cor…',
+      icon: <Pencil size={16} />,
+      onSelect: () => setOpenDialog('edit'),
+    },
+    ...moveItem(-1),
+    ...moveItem(1),
+  ];
+  // O canal padrão não pode ser removido: os programas novos ficariam sem destino.
+  if (channel.kind === 'application' && !isDefault) {
+    items.push(
+      {
+        id: 'default',
+        label: 'Receber programas novos aqui',
+        icon: <Inbox size={16} />,
+        onSelect: () => void execute({ type: 'setDefaultChannel', id }),
+      },
+      {
+        id: 'remove',
+        label: 'Remover canal…',
+        icon: <Trash2 size={16} />,
+        tone: 'danger',
+        onSelect: () => setOpenDialog('remove'),
+      },
+    );
+  }
+
+  function saveChanges(draft: ChannelDraft) {
+    if (draft.name === name && draft.color === color) return;
+    void execute({ type: 'updateChannel', id, ...draft });
+  }
+
+  return (
+    <>
+      <AnchoredMenu
+        label={`Opções de ${name}`}
+        trigger={<Ellipsis size={18} aria-hidden="true" />}
+        triggerClassName={styles.trigger}
+        items={items}
+      />
+      {openDialog === 'edit' ? (
+        <ChannelDialog
+          title={`Editar ${name}`}
+          confirmLabel="Salvar"
+          initial={{ name, color }}
+          onConfirm={saveChanges}
+          onClose={close}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={openDialog === 'remove'}
+        title={`Remover ${name}?`}
+        description="Os programas deste canal passam para o canal que recebe programas novos."
+        confirmLabel="Remover"
+        onCancel={close}
+        onConfirm={() => {
+          close();
+          void execute({ type: 'removeChannel', id });
+        }}
+      />
+    </>
+  );
+}

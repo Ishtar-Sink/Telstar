@@ -1,0 +1,81 @@
+import { LoadingState, Toast, ToastRegion } from '@ishtar-sink/vega';
+import { useState } from 'react';
+
+import type { MixerBackend } from '../../shared/backend';
+import { MixerActionsContext } from '../../shared/backend-context';
+import { ChannelDialog } from '../channels/channel-dialog';
+import { suggestColor } from '../channels/new-channel-color';
+import { MeterProvider } from '../meters/meter-context';
+import { SettingsDialog, type SettingsSection } from '../settings/settings-dialog';
+import { FailureBanner } from '../setup/failure-banner';
+import { SetupBanner } from '../setup/setup-banner';
+import { isAudible, readFailures, readSetup } from '../setup/setup-progress';
+import { useTheme } from '../theme/use-theme';
+import { MixerBoard } from './mixer-board';
+import styles from './mixer-window.module.css';
+import { TopBar } from './top-bar';
+import { useMixer } from './use-mixer';
+
+export function MixerWindow({ backend }: { backend: MixerBackend }) {
+  const { state, devices, applications, status, error, actions, refreshDevices } = useMixer(backend);
+  const theme = useTheme();
+  const [section, setSection] = useState<SettingsSection>('devices');
+  const [openDialog, setOpenDialog] = useState<'settings' | 'new-channel' | null>(null);
+
+  if (!state) return <LoadingState label="Abrindo o mixer" />;
+
+  const failures = readFailures(status);
+  // Sem a lista de dispositivos, não dá para dizer que falta um cabo.
+  const setup = devices ? readSetup(devices, state.devices) : null;
+  const openDevices = () => {
+    setSection('devices');
+    setOpenDialog('settings');
+  };
+
+  return (
+    <MixerActionsContext value={actions}>
+      <MeterProvider backend={backend}>
+        <div className={styles.root}>
+          <TopBar
+            isRunning={isAudible(status)}
+            onAddChannel={() => setOpenDialog('new-channel')}
+            onOpenSettings={() => setOpenDialog('settings')}
+          />
+          <main className={styles.main}>
+            <div className={styles.banners}>
+              {failures.length > 0 ? (
+                <FailureBanner failures={failures} onOpenDevices={openDevices} />
+              ) : null}
+              {setup && !setup.isComplete ? (
+                <SetupBanner progress={setup} onOpenDevices={openDevices} />
+              ) : null}
+            </div>
+            <MixerBoard state={state} applications={applications} />
+          </main>
+        </div>
+        {openDialog === 'settings' ? (
+          <SettingsDialog
+            section={section}
+            onSectionChange={setSection}
+            onClose={() => setOpenDialog(null)}
+            state={state}
+            devices={devices ?? []}
+            status={status}
+            theme={theme}
+            refreshDevices={refreshDevices}
+          />
+        ) : null}
+        {openDialog === 'new-channel' ? (
+          <ChannelDialog
+            title="Novo canal"
+            confirmLabel="Adicionar"
+            initial={{ name: '', color: suggestColor(state.channels) }}
+            onConfirm={(draft) => void actions.execute({ type: 'addChannel', ...draft })}
+            onClose={() => setOpenDialog(null)}
+          />
+        ) : null}
+        <ToastRegion>{error ? <Toast tone="danger">{error}</Toast> : null}</ToastRegion>
+      </MeterProvider>
+    </MixerActionsContext>
+  );
+}

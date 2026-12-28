@@ -1,0 +1,21 @@
+.root {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s4);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-left: auto;
+}

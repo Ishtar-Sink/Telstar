@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Configurações da ação</title>
+    <link rel="stylesheet" href="inspector.css" />
+  </head>
+  <body>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <form data-action="input-device">
+      <label class="field">
+        <span>Ao apertar</span>
+        <select data-setting="mode">
+          <option value="fixed">Usar um microfone</option>
+          <option value="cycle">Alternar entre dois</option>
+        </select>
+      </label>
+      <label class="field"><span>Microfone</span><select data-setting="device" data-options="inputs"></select></label>
+      <label class="field" data-visible-when="mode=cycle"><span>Outro microfone</span><select data-setting="alternateDevice" data-options="inputs"></select></label>
+      <p class="hint">Muda o microfone físico que o app usa. O Discord e os jogos não precisam de ajuste.</p>
+    </form>
+    <script src="inspector.js"></script>
+  </body>
+</html>

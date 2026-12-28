@@ -1,0 +1,15 @@
+.root {
+  anchor-name: --menu-trigger;
+  anchor-scope: --menu-trigger;
+}
+
+.root .menu {
+  position: fixed;
+  inset: auto;
+  position-anchor: --menu-trigger;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  max-height: calc(100vh - var(--s8));
+  margin: var(--space) 0;
+  overflow-y: auto;
+}

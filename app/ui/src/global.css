@@ -1,0 +1,29 @@
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  user-select: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+/* Botões e campos não herdam a fonte sozinhos. */
+button,
+input {
+  font-family: inherit;
+}
+
+strong,
+input {
+  user-select: text;
+}
+
+[data-window^='overlay'] body {
+  background: transparent;
+}

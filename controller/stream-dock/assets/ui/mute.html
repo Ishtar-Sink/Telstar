@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Configurações da ação</title>
+    <link rel="stylesheet" href="inspector.css" />
+  </head>
+  <body>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <form data-action="mute">
+      <label class="field"><span>Canal</span><select data-setting="target" data-options="targets"></select></label>
+      <label class="field">
+        <span>Mixagem</span>
+        <select data-setting="mix">
+          <option value="monitor">Você (o que você ouve)</option>
+          <option value="stream">Live (o que a transmissão ouve)</option>
+          <option value="both">Ambas</option>
+        </select>
+      </label>
+      <p class="hint">No microfone, Live vale para a transmissão, o Discord e os jogos. Ambas silencia também o retorno da sua voz e, ao voltar, deixa o retorno mudo.</p>
+    </form>
+    <script src="inspector.js"></script>
+  </body>
+</html>

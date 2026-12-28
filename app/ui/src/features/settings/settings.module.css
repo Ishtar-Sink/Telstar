@@ -1,0 +1,53 @@
+.dialog {
+  width: calc(var(--space) * 140);
+}
+
+/* Altura fixa: trocar de seção não faz o diálogo pular. */
+.section {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  height: min(calc(var(--space) * 90), calc(100vh - var(--space) * 65));
+  padding: var(--s1) var(--s3) var(--s1) var(--s1);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.section > * {
+  flex: none;
+}
+
+.device {
+  position: relative;
+}
+
+.health {
+  position: absolute;
+  top: calc(var(--space) * -0.5);
+  right: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+
+/* A lista do SelectField nasce dentro da área com rolagem, que a cortaria. */
+.section :has(> [role='listbox']) {
+  anchor-name: --select;
+  anchor-scope: --select;
+}
+
+.section [role='listbox'] {
+  position: fixed;
+  inset: auto;
+  position-anchor: --select;
+  position-area: block-end;
+  position-try-fallbacks: flip-block;
+  box-sizing: border-box;
+  width: anchor-size(width);
+  min-width: 0;
+  margin: var(--space) 0;
+}

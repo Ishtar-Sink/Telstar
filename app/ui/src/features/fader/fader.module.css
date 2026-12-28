@@ -1,0 +1,105 @@
+.root {
+  --thumb-height: calc(var(--space) * 5);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+}
+
+/* A folga em cima e embaixo guarda meio botão, para ele não sair da coluna nas pontas. */
+.lane {
+  display: flex;
+  flex: 1;
+  gap: var(--s1);
+  min-height: calc(var(--space) * 22);
+  padding: calc(var(--thumb-height) / 2) 0;
+}
+
+/* Compensa o medidor, para o controle ficar no centro da coluna. */
+.lane::before {
+  content: '';
+  width: calc(var(--space) * 1.25);
+}
+
+.slider {
+  position: relative;
+  width: calc(var(--space) * 9);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.track,
+.fill {
+  position: absolute;
+  left: 50%;
+  width: calc(var(--space) * 2);
+  margin-left: calc(var(--space) * -1);
+  border-radius: var(--radius-pill);
+}
+
+.track {
+  inset-block: 0;
+  background: var(--surface-hover);
+}
+
+.fill {
+  bottom: 0;
+  height: calc(var(--position) * 100%);
+  background: var(--channel-color);
+}
+
+.thumb {
+  position: absolute;
+  bottom: calc(var(--position) * 100% - var(--thumb-height) / 2);
+  left: 0;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: var(--thumb-height);
+  border: calc(var(--space) / 4) solid var(--text-faint);
+  border-radius: var(--radius-sm);
+  background: var(--elevation-3);
+  box-shadow: var(--shadow-md);
+  cursor: grab;
+}
+
+.thumb::after {
+  content: '';
+  width: 50%;
+  height: calc(var(--space) * 0.75);
+  border-radius: var(--radius-pill);
+  background: var(--channel-color);
+}
+
+.slider:hover .thumb {
+  border-color: var(--text-muted);
+}
+
+.slider:active .thumb {
+  cursor: grabbing;
+}
+
+.slider:focus-visible .thumb {
+  outline: calc(var(--space) / 2) solid var(--primary);
+  outline-offset: calc(var(--space) / 2);
+}
+
+.value {
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.root[data-muted] .fill,
+.root[data-muted] .thumb::after {
+  background: var(--text-faint);
+}
+
+.root[data-muted] .value {
+  color: var(--text-muted);
+}

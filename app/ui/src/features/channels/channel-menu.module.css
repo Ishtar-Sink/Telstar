@@ -1,0 +1,23 @@
+.trigger {
+  display: grid;
+  place-items: center;
+  width: calc(var(--space) * 7);
+  margin-right: calc(var(--space) * -1.5);
+  height: calc(var(--space) * 8);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.trigger:focus-visible {
+  outline: calc(var(--space) / 2) solid var(--primary);
+}

@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "app/src-tauri"]
+# A casca Tauri precisa do WebView2; no Linux, `cargo test` cobre só as caixas de lógica.
+default-members = ["crates/*"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+telstar-core = { path = "crates/core" }
+telstar-engine = { path = "crates/engine" }
+telstar-service = { path = "crates/service" }
+
+[profile.release]
+lto = "thin"

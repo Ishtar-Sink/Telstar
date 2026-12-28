@@ -1,0 +1,14 @@
+[package]
+name = "telstar-core"
+description = "Domínio do mixer: estado, comandos e a porta do motor de áudio. Sem E/S."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

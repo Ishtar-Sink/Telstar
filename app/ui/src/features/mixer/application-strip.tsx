@@ -1,0 +1,42 @@
+import { useMixerActions } from '../../shared/backend-context';
+import type { Channel } from '../../shared/contract';
+import { useApplicationDrop } from '../applications/application-drag';
+import { ApplicationList } from '../applications/application-list';
+import type { ChannelApplication } from '../applications/group-applications';
+import { ChannelMenu } from '../channels/channel-menu';
+import { applicationChannels } from '../channels/channel-order';
+import { Strip } from './strip';
+
+interface ApplicationStripProps {
+  channel: Channel;
+  channels: Channel[];
+  applications: ChannelApplication[];
+  isDefault: boolean;
+}
+
+export function ApplicationStrip({ channel, channels, applications, isDefault }: ApplicationStripProps) {
+  const { execute } = useMixerActions();
+  const { isOver, dropHandlers } = useApplicationDrop((executable) => {
+    const isHere = applications.some((application) => application.executable === executable);
+    if (!isHere) void execute({ type: 'routeApplication', executable, channel: channel.id });
+  });
+
+  return (
+    <Strip
+      target={channel.id}
+      name={channel.name}
+      color={channel.color}
+      levels={channel.levels}
+      menu={<ChannelMenu channel={channel} channels={channels} isDefault={isDefault} />}
+      isDropTarget={isOver}
+      {...dropHandlers}
+    >
+      <ApplicationList
+        channel={channel}
+        applications={applications}
+        destinations={applicationChannels(channels)}
+        receivesNew={isDefault}
+      />
+    </Strip>
+  );
+}

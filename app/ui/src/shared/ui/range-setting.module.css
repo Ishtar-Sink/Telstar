@@ -1,0 +1,41 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: var(--font-size-md);
+}
+
+.value {
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.input {
+  width: 100%;
+  height: var(--s6);
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.input:focus-visible {
+  outline: calc(var(--space) / 2) solid var(--primary);
+  outline-offset: calc(var(--space) / 2);
+  border-radius: var(--radius-sm);
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.help {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}

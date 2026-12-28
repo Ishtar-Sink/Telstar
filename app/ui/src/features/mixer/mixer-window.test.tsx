@@ -1,0 +1,229 @@
+import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import type { DemoScenario } from '../../demo/demo-backend';
+import { createRecordingBackend } from '../../test/recording-backend';
+import { MixerWindow } from './mixer-window';
+
+async function openMixer(scenario?: DemoScenario) {
+  const { backend, commands } = createRecordingBackend(scenario);
+  render(<MixerWindow backend={backend} />);
+  await screen.findByRole('region', { name: 'Geral' });
+  return { backend, commands, user: userEvent.setup() };
+}
+
+const volumes = () =>
+  Object.fromEntries(
+    screen
+      .getAllByRole('slider')
+      .map((slider) => [slider.getAttribute('aria-label'), slider.getAttribute('aria-valuenow')]),
+  );
+
+async function openSettings(user: ReturnType<typeof userEvent.setup>, section: string) {
+  await user.click(screen.getByRole('button', { name: 'Configurações' }));
+  await user.click(screen.getByRole('tab', { name: section }));
+}
+
+describe('controles independentes', () => {
+  it.each(['Geral para você', 'Chat para você', 'Chat na live'])(
+    'mover "%s" não move nenhum outro',
+    async (name) => {
+      const { backend } = await openMixer();
+      const before = volumes();
+      fireEvent.keyDown(screen.getByRole('slider', { name }), { key: 'Home' });
+      await waitFor(async () => {
+        const { master, channels } = await backend.getState();
+        const all = [master, ...channels.map((channel) => channel.levels)];
+        expect(all.flatMap((mix) => [mix.monitor, mix.stream]).filter((l) => l.volume === 0)).toHaveLength(1);
+      });
+      expect(volumes()).toEqual({ ...before, [name]: '0' });
+    },
+  );
+
+  it('silencia só a mixagem escolhida, com o valor explícito', async () => {
+    const { commands, user } = await openMixer();
+    await user.click(screen.getByRole('button', { name: 'Silenciar Chat na live' }));
+    expect(commands).toEqual([{ type: 'setMuted', target: 'chat', mix: 'stream', muted: true }]);
+    expect(screen.getByRole('button', { name: 'Silenciar Chat na live' })).toBePressed();
+    expect(screen.getByRole('button', { name: 'Silenciar Chat para você' })).not.toBePressed();
+  });
+});
+
+describe('programas', () => {
+  it('mostra no canal padrão os que não têm rota', async () => {
+    await openMixer();
+    const list = screen.getByRole('region', { name: 'Programas em Auxiliar' });
+    expect(await within(list).findByRole('button', { name: /Steam, sem som agora/ })).toBeVisible();
+  });
+
+  it('move pelo menu e volta ao canal padrão', async () => {
+    const { commands, user } = await openMixer();
+    await user.click(await screen.findByRole('button', { name: /^Spotify/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Mover para Chat' }));
+    const chat = screen.getByRole('region', { name: 'Programas em Chat' });
+    await user.click(await within(chat).findByRole('button', { name: /^Spotify/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Voltar ao canal padrão' }));
+    expect(commands).toEqual([
+      { type: 'routeApplication', executable: 'spotify.exe', channel: 'chat' },
+      { type: 'routeApplication', executable: 'spotify.exe', channel: null },
+    ]);
+  });
+
+  it('move ao soltar em outro canal e ignora o próprio', async () => {
+    const { commands } = await openMixer();
+    const chip = (await screen.findByRole('button', { name: /^Spotify/ })).parentElement!;
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? '',
+      get types() {
+        return [...data.keys()];
+      },
+    };
+    const send = (type: 'dragStart' | 'drop', target: Element) =>
+      fireEvent(target, createEvent[type](target, { dataTransfer }));
+
+    send('dragStart', chip);
+    send('drop', screen.getByRole('region', { name: 'Mídia' }));
+    expect(commands).toEqual([]);
+    send('drop', screen.getByRole('region', { name: 'Jogo' }));
+    expect(commands).toEqual([
+      { type: 'routeApplication', executable: 'spotify.exe', channel: 'game' },
+    ]);
+  });
+});
+
+describe('canais', () => {
+  async function choose(user: ReturnType<typeof userEvent.setup>, channel: string, item: string) {
+    await user.click(screen.getByRole('button', { name: `Opções de ${channel}` }));
+    await user.click(screen.getByRole('menuitem', { name: item }));
+  }
+
+  it('renomeia, move, define o padrão, remove e adiciona', async () => {
+    const { commands, user } = await openMixer();
+    await choose(user, 'Chat', 'Nome e cor…');
+    await user.clear(screen.getByRole('textbox', { name: 'Nome' }));
+    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Amigos');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    await screen.findByRole('region', { name: 'Amigos' });
+
+    await choose(user, 'Amigos', 'Mover para a direita');
+    await choose(user, 'Amigos', 'Receber programas novos aqui');
+    await choose(user, 'Jogo', 'Remover canal…');
+    await user.click(screen.getByRole('button', { name: 'Remover' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar canal' }));
+    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Alertas');
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }));
+
+    expect(commands).toEqual([
+      { type: 'updateChannel', id: 'chat', name: 'Amigos', color: '#38bdf8' },
+      { type: 'moveChannel', id: 'chat', index: 2 },
+      { type: 'setDefaultChannel', id: 'chat' },
+      { type: 'removeChannel', id: 'game' },
+      { type: 'addChannel', name: 'Alertas', color: '#ef4444' },
+    ]);
+    expect(await screen.findByRole('region', { name: 'Alertas' })).toBeVisible();
+  });
+
+  it('não oferece remover o canal padrão', async () => {
+    const { user } = await openMixer();
+    await user.click(screen.getByRole('button', { name: 'Opções de Auxiliar' }));
+    expect(screen.queryByRole('menuitem', { name: 'Remover canal…' })).not.toBeInTheDocument();
+  });
+});
+
+describe('configurações', () => {
+  it('escolhe e limpa um dispositivo', async () => {
+    const { commands, user } = await openMixer();
+    await openSettings(user, 'Dispositivos');
+    const monitor = screen.getByRole('button', { name: /Suas caixas ou fone/ });
+    await user.click(monitor);
+    await user.click(screen.getByRole('option', { name: /Alto-falantes/ }));
+    await user.click(monitor);
+    await user.click(screen.getByRole('option', { name: 'Nenhum' }));
+    expect(commands).toEqual([
+      { type: 'setDevice', role: 'monitor', device: 'speakers' },
+      { type: 'setDevice', role: 'monitor', device: null },
+    ]);
+  });
+
+  it('manda cada grupo inteiro, sem uma mudança desfazer a outra', async () => {
+    const { commands, user } = await openMixer();
+    await openSettings(user, 'Microfone');
+    fireEvent.click(screen.getByRole('switch', { name: 'Redução de ruído' }));
+    fireEvent.click(screen.getAllByRole('switch', { name: /Silenciar entre falas/ }).at(-1)!);
+    fireEvent.change(screen.getByRole('slider', { name: 'Abrir o microfone a partir de' }), {
+      target: { value: '-30' },
+    });
+    await waitFor(() =>
+      expect(commands.at(-1)).toEqual({
+        type: 'setMicrophoneProcessing',
+        settings: { noiseSuppression: false, gateEnabled: true, gateThresholdDb: -30 },
+      }),
+    );
+  });
+
+  it('troca a cor de cada canal por uma cor só na barra de volume', async () => {
+    const { commands, user } = await openMixer();
+    await openSettings(user, 'Sobreposição');
+    const perChannel = screen.getByRole('switch', { name: 'Usar a cor de cada canal na barra' });
+    await user.click(perChannel);
+    expect(await screen.findByText('Cor do volume')).toBeVisible();
+    await user.click(perChannel);
+    expect(commands).toEqual([
+      { type: 'setOverlay', settings: expect.objectContaining({ volumeColor: '#e74856' }) },
+      { type: 'setOverlay', settings: expect.objectContaining({ volumeColor: null }) },
+    ]);
+  });
+
+  it('manda a sobreposição e o comportamento', async () => {
+    const { commands, user } = await openMixer();
+    await openSettings(user, 'Sobreposição');
+    await user.click(screen.getByRole('switch', { name: 'Som ao silenciar o microfone' }));
+    await user.click(screen.getByRole('tab', { name: 'Sistema' }));
+    await user.click(screen.getByRole('switch', { name: 'Cuidar da saída padrão do Windows' }));
+    expect(commands).toEqual([
+      { type: 'setOverlay', settings: expect.objectContaining({ cueEnabled: false, cueVolume: 0.6 }) },
+      {
+        type: 'setBehavior',
+        settings: { manageDefaultDevice: true, startWithWindows: false, fallbackVolumeLimit: 0.4 },
+      },
+    ]);
+  });
+});
+
+describe('avisos', () => {
+  it('na primeira abertura, diz quais cabos faltam e abre Dispositivos', async () => {
+    const { user } = await openMixer('first-run');
+    expect(await screen.findByText(/Instale VB-CABLE e VB-CABLE A\+B/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Abrir Dispositivos' }));
+    expect(screen.getByRole('tab', { name: 'Dispositivos' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('com os cabos instalados, preenche os papéis deles', async () => {
+    const { commands, user } = await openMixer('unconfigured');
+    await user.click(await screen.findByRole('button', { name: 'Abrir Dispositivos' }));
+    await user.click(screen.getByRole('button', { name: 'Escolher os cabos por mim' }));
+    await waitFor(() =>
+      expect(commands).toEqual([
+        { type: 'setDevice', role: 'sink', device: 'cable-in' },
+        { type: 'setDevice', role: 'stream', device: 'cable-a-in' },
+        { type: 'setDevice', role: 'virtualMicrophone', device: 'cable-b-in' },
+      ]),
+    );
+  });
+
+  it('avisa quando um dispositivo falha', async () => {
+    await openMixer('failure');
+    expect(await screen.findByText('Um dispositivo parou')).toBeVisible();
+    expect(screen.queryByText('Som ligado')).not.toBeInTheDocument();
+  });
+
+  it('mostra o erro de um comando recusado', async () => {
+    const { backend } = createRecordingBackend();
+    backend.execute = () => Promise.reject('canal desconhecido: chat');
+    render(<MixerWindow backend={backend} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Silenciar Chat na live' }));
+    expect(await screen.findByText(/canal desconhecido: chat/)).toBeVisible();
+  });
+});

@@ -1,0 +1,67 @@
+# Telstar
+
+Mixer de som para Windows 11, com um volume para cada tipo de programa e duas mixagens independentes: a que **você** ouve e a que vai para a **live**.
+
+> **Versão de teste.** Mantenha seu mixer atual instalado até confirmar que tudo funciona no seu PC.
+
+## O que faz
+
+- **Canais livres:** jogo, chat, mídia e quantos mais você criar. Cada programa entra no canal que você escolher.
+- **Modo live:** cada canal tem um volume para você e outro para a transmissão.
+- **Microfone:** redução de ruído, silêncio entre falas e um mudo que vale também no Discord e no Teams.
+- **Aviso na tela:** mostra o volume ao mudar e avisa quando o microfone está mudo.
+- **Volta segura:** se o app fechar ou cair, um vigia baixa o volume e devolve o som às suas caixas. É opcional.
+- **Stream Dock:** plugin próprio para Ajazz AKP03E e MiraBox.
+
+Sem conta, sem telemetria e sem anúncios. A API do app só atende o próprio computador.
+
+## Instalar
+
+1. Instale os cabos virtuais da [VB-Audio](https://vb-audio.com/Cable/) e reinicie o Windows. Eles não vêm com o Telstar.
+
+   | Cabo | Para quê | Preço |
+   |---|---|---|
+   | VB-CABLE | Receber o som dos programas. Obrigatório | Gratuito |
+   | VB-CABLE A+B | A: som da live. B: microfone tratado | Pago |
+
+2. Baixe o `Telstar-<versão>-instalador.exe` em [Releases](https://github.com/Ishtar-Sink/Telstar/releases) e abra. Não precisa de administrador.
+3. O instalador ainda não é assinado, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações** e em **Executar assim mesmo**. O `SHA256SUMS.txt` da mesma página serve para conferir o arquivo.
+4. No Telstar, abra **Configurações › Dispositivos**, clique em **Escolher os cabos por mim** e escolha suas caixas e seu microfone.
+5. Abaixe o volume das caixas e ligue **Cuidar da saída padrão do Windows**.
+
+Nos outros programas:
+
+| Programa | O que escolher |
+|---|---|
+| Discord, Teams e jogos | Microfone **CABLE-B Output** |
+| OBS | Captura de entrada de áudio **CABLE-A Output** |
+
+Se um programa não aparecer no mixer, ele está preso a outra saída. No Windows, abra **Sistema › Som › Mixer de volume** e volte a saída dele para **Padrão**.
+
+Para o Stream Dock, extraia o `Telstar-<versão>-stream-dock.zip` em `%APPDATA%\HotSpot\StreamDock\plugins` com o Stream Dock fechado.
+
+## Limites conhecidos
+
+- O som chega às caixas com cerca de 55 a 65 ms de atraso.
+- Os sons do Windows só entram no canal Sistema quando o cabo é a saída padrão.
+- Ainda não há equalizador nem som surround.
+
+## Desenvolver
+
+Precisa de Rust, Node 22 e pnpm. A lógica roda e é testada no Linux; o app, só no Windows.
+
+```bash
+cargo test
+pnpm --dir app/ui install && pnpm --dir app/ui test
+pnpm --dir controller/stream-dock install && pnpm --dir controller/stream-dock check
+```
+
+- `scripts/package.sh`: gera a pasta do app a partir do Linux, com o alvo `x86_64-pc-windows-gnu`.
+- `scripts/installer.sh`: gera o instalador, no Windows.
+- [docs/arquitetura.md](docs/arquitetura.md): as partes, a API local e o vigia.
+
+**Publicar uma versão:** mude `version` no `Cargo.toml`, escreva `docs/versoes/<versão>.md` e envie a tag `v<versão>`. A pipeline testa, gera o instalador e publica.
+
+## Licença
+
+[AGPL-3.0](LICENSE).

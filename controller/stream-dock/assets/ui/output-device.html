@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Configurações da ação</title>
+    <link rel="stylesheet" href="inspector.css" />
+  </head>
+  <body>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <form data-action="output-device">
+      <label class="field">
+        <span>Ao apertar</span>
+        <select data-setting="mode">
+          <option value="fixed">Usar uma saída</option>
+          <option value="cycle">Alternar entre duas</option>
+        </select>
+      </label>
+      <label class="field"><span>Saída</span><select data-setting="device" data-options="outputs"></select></label>
+      <label class="field" data-visible-when="mode=cycle"><span>Outra saída</span><select data-setting="alternateDevice" data-options="outputs"></select></label>
+      <p class="hint">Muda só onde você ouve. A transmissão não é afetada.</p>
+    </form>
+    <script src="inspector.js"></script>
+  </body>
+</html>

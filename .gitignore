@@ -1,0 +1,7 @@
+/target
+/target-*
+node_modules
+dist
+*.log
+/app/src-tauri/installer/bin
+/app/src-tauri/gen

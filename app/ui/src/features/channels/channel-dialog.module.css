@@ -1,0 +1,10 @@
+.dialog {
+  width: calc(var(--space) * 90);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding-top: var(--s2);
+}

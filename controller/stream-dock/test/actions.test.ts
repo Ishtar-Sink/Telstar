@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import { findAction } from "../src/actions";
+import { knobVolume } from "../src/actions/knob-volume";
+import { inputDevice } from "../src/actions/input-device";
+import { mute } from "../src/actions/mute";
+import { outputDevice } from "../src/actions/output-device";
+import { setVolume } from "../src/actions/set-volume";
+import { wrapTitle } from "../src/actions/wrap-title";
+import { physicalDevices, shortDeviceName } from "../src/mixer/devices";
+import { createSnapshot } from "./fixtures";
+
+const mixer = createSnapshot();
+
+describe("volume no botão", () => {
+  it("mostra o nome e o volume da mixagem escolhida", () => {
+    expect(knobVolume.render({}, mixer)).toEqual({ title: "Geral\n70%", state: 0 });
+    expect(knobVolume.render({ target: "game", mix: "stream" }, mixer).title).toBe("Jogo\n40%");
+    expect(knobVolume.render({ target: "game", mix: "both" }, mixer).title).toBe("Jogo\n70%");
+  });
+
+  it("mostra o mudo", () => {
+    const muted = createSnapshot(({ master }) => (master.monitor.muted = true));
+    expect(knobVolume.render({}, muted)).toEqual({ title: "Geral\nMudo", state: 1 });
+  });
+
+  it("converte giros em delta, com passo padrão, em texto e fora do limite", () => {
+    const delta = (settings: object, ticks: number) =>
+      knobVolume.rotate!({ target: "game", ...settings }, mixer, ticks);
+    expect(delta({}, 3)).toEqual({ type: "adjustVolume", target: "game", mix: "monitor", delta: 0.06 });
+    expect(delta({ step: "5", mix: "both" }, -1)).toMatchObject({ mix: "both", delta: -0.05 });
+    expect(delta({ step: 900 }, 1)).toMatchObject({ delta: 1 });
+    expect(delta({ step: "x" }, 1)).toMatchObject({ delta: 0.02 });
+    expect(delta({}, 0)).toBeUndefined();
+  });
+
+  it("alterna o mudo ao apertar", () => {
+    expect(knobVolume.press({}, mixer)).toEqual({
+      type: "toggleMuted",
+      target: "master",
+      mix: "monitor",
+    });
+  });
+});
+
+describe("silenciar canal", () => {
+  it("usa o ícone de microfone e distingue mudo parcial de total", () => {
+    const live = { title: "Microfone", state: 0, image: "microphone" };
+    expect(mute.render({ target: "mic" }, mixer)).toEqual(live);
+    expect(mute.render({ target: "mic", mix: "both" }, mixer)).toEqual(live);
+    const partial = createSnapshot(({ channels }) => (channels[0]!.levels.monitor.muted = true));
+    expect(mute.render({ target: "game" }, partial)).toEqual({
+      title: "Jogo\nMudo: Você",
+      state: 0,
+    });
+    const muted = createSnapshot(({ channels }) => (channels[1]!.levels.stream.muted = true));
+    expect(mute.render({ target: "mic", mix: "stream" }, muted)).toEqual({
+      title: "Microfone\nMudo",
+      state: 1,
+      image: "microphone-muted",
+    });
+  });
+
+  it("avisa quando o canal foi removido e não manda comando", () => {
+    expect(mute.render({ target: "sumiu" }, mixer).title).toBe("Canal\nremovido");
+    expect(mute.press({ target: "sumiu" }, mixer)).toBeUndefined();
+  });
+});
+
+describe.each([mute, knobVolume])("mudo do microfone em $name", (action) => {
+  const micMuted = (monitor: boolean, stream: boolean) =>
+    createSnapshot(({ channels }) => {
+      channels[1]!.levels.monitor.muted = monitor;
+      channels[1]!.levels.stream.muted = stream;
+    });
+
+  it("sem mixagem escolhida, mexe só na Live", () => {
+    const expected = { type: "toggleMuted", target: "mic", mix: "stream" };
+    expect(action.press({ target: "mic" }, micMuted(true, false))).toEqual(expected);
+    expect(action.press({ target: "mic" }, micMuted(true, true))).toEqual(expected);
+  });
+
+  it("em Ambas, silencia as duas e só devolve a Live", () => {
+    const settings = { target: "mic", mix: "both" };
+    const silence = { type: "setMuted", target: "mic", mix: "both", muted: true };
+    const restore = { type: "setMuted", target: "mic", mix: "stream", muted: false };
+    expect(action.press(settings, micMuted(true, false))).toEqual(silence);
+    expect(action.press(settings, micMuted(false, false))).toEqual(silence);
+    expect(action.press(settings, micMuted(true, true))).toEqual(restore);
+    expect(action.press(settings, micMuted(false, true))).toEqual(restore);
+  });
+
+  it("obedece à escolha explícita do retorno", () => {
+    const settings = { target: "mic", mix: "monitor" };
+    expect(action.press(settings, mixer)).toEqual({ type: "toggleMuted", ...settings });
+  });
+});
+
+it("o giro no microfone segue a mesma mixagem do mudo", () => {
+  expect(knobVolume.rotate!({ target: "mic" }, mixer, 1)).toMatchObject({ mix: "stream" });
+  expect(knobVolume.rotate!({ target: "sumiu" }, mixer, 1)).toBeUndefined();
+});
+
+describe("definir volume", () => {
+  it("acende quando o canal já está no volume", () => {
+    expect(setVolume.render({ target: "game", volume: 70 }, mixer)).toEqual({
+      title: "Jogo\n70%",
+      state: 1,
+    });
+    expect(setVolume.render({ target: "game", mix: "both", volume: 70 }, mixer).state).toBe(0);
+  });
+
+  it("aceita zero e manda o volume de 0 a 1", () => {
+    expect(setVolume.press({ target: "game", volume: 0 }, mixer)).toMatchObject({ volume: 0 });
+    expect(setVolume.press({ volume: "35" }, mixer)).toEqual({
+      type: "setVolume",
+      target: "master",
+      mix: "monitor",
+      volume: 0.35,
+    });
+  });
+});
+
+describe("trocar a saída", () => {
+  const cycle = { mode: "cycle", device: "phones", alternateDevice: "speakers" };
+
+  it("alterna entre duas e mostra a atual", () => {
+    expect(outputDevice.press(cycle, mixer)).toEqual({
+      type: "setDevice",
+      role: "monitor",
+      device: "speakers",
+    });
+    const onSpeakers = createSnapshot(({ devices }) => (devices.monitor = "speakers"));
+    expect(outputDevice.press(cycle, onSpeakers)).toMatchObject({ device: "phones" });
+    expect(outputDevice.render(cycle, onSpeakers)).toEqual({ title: "Caixas", state: 1 });
+  });
+
+  it("no modo fixo ignora a segunda saída", () => {
+    const fixed = { ...cycle, mode: "fixed" };
+    expect(outputDevice.press(fixed, mixer)).toMatchObject({ device: "phones" });
+    expect(outputDevice.render({ ...fixed, device: "speakers" }, mixer).state).toBe(0);
+  });
+
+  it("orienta sem escolha e com o dispositivo ausente", () => {
+    expect(outputDevice.render({}, mixer).title).toBe("Escolha\na saída");
+    expect(outputDevice.press({}, mixer)).toBeUndefined();
+    expect(outputDevice.render({ device: "sumiu" }, mixer).title).toBe("Saída\nausente");
+  });
+
+});
+
+describe("trocar o microfone", () => {
+  const cycle = { mode: "cycle", device: "usb-mic", alternateDevice: "headset-mic" };
+
+  it("alterna entre dois e mostra o atual", () => {
+    const next = { type: "setDevice", role: "microphone", device: "headset-mic" };
+    expect(inputDevice.press(cycle, mixer)).toEqual(next);
+    expect(inputDevice.render(cycle, mixer)).toEqual({ title: "fifine\nMicrophone", state: 1 });
+    const onHeadset = createSnapshot(({ devices }) => (devices.microphone = "headset-mic"));
+    expect(inputDevice.press(cycle, onHeadset)).toMatchObject({ device: "usb-mic" });
+  });
+
+  it("no modo fixo acende só quando é o microfone em uso", () => {
+    const fixed = { device: "headset-mic" };
+    expect(inputDevice.press(fixed, mixer)).toMatchObject({ device: "headset-mic" });
+    expect(inputDevice.render(fixed, mixer)).toEqual({ title: "CORSAIR\nVIRTUOSO", state: 0 });
+    expect(inputDevice.press({}, mixer)).toBeUndefined();
+  });
+});
+
+describe("dispositivos oferecidos", () => {
+  const ids = (snapshot: typeof mixer, direction: "output" | "input") =>
+    physicalDevices(snapshot, direction).map(({ id }) => id);
+
+  it("deixa de fora as duas pontas dos cabos em uso", () => {
+    expect(ids(mixer, "output")).toEqual(["phones", "speakers"]);
+    expect(ids(mixer, "input")).toEqual(["usb-mic", "headset-mic"]);
+  });
+
+  it("reconhece os cabos VB-Audio mesmo antes de o app usá-los", () => {
+    const unassigned = createSnapshot(({ devices }) => {
+      devices.sink = null;
+      devices.stream = null;
+    });
+    expect(ids(unassigned, "output")).toEqual(["phones", "speakers"]);
+    expect(ids(unassigned, "input")).toEqual(["usb-mic", "headset-mic"]);
+  });
+
+  it("usa o nome do aparelho no lugar do nome genérico do Windows", () => {
+    expect(shortDeviceName("Alto-falantes (Logitech G560)")).toBe("Logitech G560");
+    expect(shortDeviceName("LG ULTRAWIDE (NVIDIA High Definition Audio)")).toContain("LG ULTRAWIDE");
+    expect(shortDeviceName("Caixas")).toBe("Caixas");
+  });
+});
+
+it("quebra nomes longos em até duas linhas", () => {
+  expect(wrapTitle("Fone de ouvido (Arctis)")).toBe("Fone de\nouvido");
+  expect(wrapTitle("Altofalantesenormes")).toBe("Altofalan…");
+});
+
+it("acha a ação pelo UUID sem confundir nomes parecidos", () => {
+  expect(findAction("qualquer.prefixo.set-volume")).toBe(setVolume);
+  expect(findAction("qualquer.prefixo.outra")).toBeUndefined();
+});

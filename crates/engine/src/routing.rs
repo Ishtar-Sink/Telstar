@@ -1,0 +1,256 @@
+//! Quem toca em que canal, com que ganho. Fica do lado de fora da linha de áudio, que só lê os
+//! atômicos de [`SourceControl`].
+
+use std::{
+    collections::BTreeMap,
+    sync::{
+        atomic::{AtomicU32, Ordering::Relaxed},
+        Arc, Mutex, MutexGuard, PoisonError,
+    },
+};
+
+use telstar_core::{Channel, DeviceRole, Devices, LevelPeak, Meters, Mix, MixerState};
+
+use crate::atomic::{AtomicF32, PeakMeter};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Output {
+    Monitor,
+    Stream,
+    VirtualMicrophone,
+}
+
+impl Output {
+    pub const ALL: [Self; 3] = [Self::Monitor, Self::Stream, Self::VirtualMicrophone];
+
+    pub fn role(self) -> DeviceRole {
+        match self {
+            Self::Monitor => DeviceRole::Monitor,
+            Self::Stream => DeviceRole::Stream,
+            Self::VirtualMicrophone => DeviceRole::VirtualMicrophone,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SourceKind {
+    /// Nome do executável, em minúsculas.
+    Application(String),
+    Microphone,
+}
+
+impl SourceKind {
+    pub fn outputs(&self) -> &'static [Output] {
+        match self {
+            Self::Application(_) => &[Output::Monitor, Output::Stream],
+            Self::Microphone => &Output::ALL,
+        }
+    }
+
+    fn channel<'a>(&self, state: &'a MixerState) -> Option<&'a Channel> {
+        match self {
+            Self::Application(executable) => state
+                .channel(state.channel_for(executable))
+                .or_else(|| state.channel(&state.default_channel)),
+            Self::Microphone => state.microphone_channel(),
+        }
+    }
+
+    fn gain(&self, state: &MixerState, output: Output) -> f32 {
+        let mix_gain = |mix| self.channel(state).map_or(0.0, |channel| state.gain(channel, mix));
+        match (output, self) {
+            (Output::Monitor, _) => mix_gain(Mix::Monitor),
+            (Output::Stream, _) => mix_gain(Mix::Stream),
+            (Output::VirtualMicrophone, Self::Microphone) => state.virtual_microphone_gain(),
+            (Output::VirtualMicrophone, Self::Application(_)) => 0.0,
+        }
+    }
+}
+
+/// O que a linha de áudio e o resto do motor dividem sobre uma fonte.
+#[derive(Debug, Default)]
+pub struct SourceControl {
+    gains: [AtomicF32; 3],
+    peaks: [PeakMeter; 3],
+    capture_gaps: AtomicU32,
+}
+
+impl SourceControl {
+    pub fn gain(&self, output: Output) -> f32 {
+        self.gains[output as usize].load()
+    }
+
+    pub fn set_gain(&self, output: Output, gain: f32) {
+        self.gains[output as usize].store(gain);
+    }
+
+    /// O Windows avisou que perdeu som desta fonte antes de entregá-lo.
+    pub fn record_capture_gap(&self) {
+        self.capture_gaps.fetch_add(1, Relaxed);
+    }
+
+    pub fn capture_gaps(&self) -> u32 {
+        self.capture_gaps.load(Relaxed)
+    }
+
+    pub fn peak(&self, output: Output) -> &PeakMeter {
+        &self.peaks[output as usize]
+    }
+}
+
+#[derive(Default)]
+struct Table {
+    state: MixerState,
+    sources: Vec<(SourceKind, Arc<SourceControl>)>,
+}
+
+/// Trocar um programa de canal só troca os ganhos dele; a captura nem fica sabendo.
+#[derive(Default)]
+pub struct Routing {
+    table: Mutex<Table>,
+    masters: [Arc<PeakMeter>; 3],
+}
+
+impl Routing {
+    /// Devolve `true` se a escolha de dispositivos mudou.
+    pub fn apply(&self, state: &MixerState) -> bool {
+        let mut table = self.table();
+        let devices_changed = table.state.devices != state.devices;
+        table.state = state.clone();
+        for (kind, control) in &table.sources {
+            update_gains(&table.state, kind, control);
+        }
+        devices_changed
+    }
+
+    pub fn devices(&self) -> Devices {
+        self.table().state.devices.clone()
+    }
+
+    pub fn add_source(&self, kind: SourceKind) -> Arc<SourceControl> {
+        let control = Arc::new(SourceControl::default());
+        let mut table = self.table();
+        update_gains(&table.state, &kind, &control);
+        table.sources.push((kind, control.clone()));
+        control
+    }
+
+    pub fn remove_source(&self, control: &Arc<SourceControl>) {
+        self.table().sources.retain(|(_, other)| !Arc::ptr_eq(other, control));
+    }
+
+    pub fn master_meter(&self, output: Output) -> Arc<PeakMeter> {
+        self.masters[output as usize].clone()
+    }
+
+    /// Picos desde a leitura anterior. Um canal com vários programas mostra o mais alto deles.
+    pub fn take_meters(&self) -> Meters {
+        let table = self.table();
+        let silent = |channel: &Channel| (channel.id.clone(), LevelPeak::default());
+        let mut channels: BTreeMap<_, _> = table.state.channels.iter().map(silent).collect();
+        for (kind, control) in &table.sources {
+            let peak = LevelPeak {
+                monitor: control.peak(Output::Monitor).take(),
+                stream: control.peak(Output::Stream).take(),
+            };
+            let channel = kind.channel(&table.state).and_then(|it| channels.get_mut(&it.id));
+            if let Some(channel) = channel {
+                channel.monitor = channel.monitor.max(peak.monitor);
+                channel.stream = channel.stream.max(peak.stream);
+            }
+        }
+        let master = LevelPeak {
+            monitor: self.masters[Output::Monitor as usize].take(),
+            stream: self.masters[Output::Stream as usize].take(),
+        };
+        Meters { master, channels }
+    }
+
+    fn table(&self) -> MutexGuard<'_, Table> {
+        self.table.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn update_gains(state: &MixerState, kind: &SourceKind, control: &SourceControl) {
+    for output in Output::ALL {
+        control.set_gain(output, kind.gain(state, output));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use telstar_core::{Command, MixSelection, MASTER};
+
+    use super::*;
+
+    fn application(name: &str) -> SourceKind {
+        SourceKind::Application(name.into())
+    }
+
+    fn set_volume(state: &mut MixerState, target: &str, volume: f32) {
+        let command = Command::SetVolume { target: target.into(), mix: MixSelection::Both, volume };
+        state.apply(command).unwrap();
+    }
+
+    #[test]
+    fn a_running_source_follows_its_new_channel() {
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        set_volume(&mut state, MASTER, 1.0);
+        set_volume(&mut state, "aux", 1.0);
+        set_volume(&mut state, "media", 0.5);
+        routing.apply(&state);
+        let control = routing.add_source(application("zen.exe"));
+        assert_eq!(control.gain(Output::Monitor), 1.0);
+
+        let route = Command::RouteApplication {
+            executable: "zen.exe".into(),
+            channel: Some("media".into()),
+        };
+        state.apply(route).unwrap();
+        routing.apply(&state);
+        assert_eq!(control.gain(Output::Monitor), 0.125);
+        assert_eq!(control.gain(Output::VirtualMicrophone), 0.0);
+    }
+
+    #[test]
+    fn a_route_to_a_missing_channel_falls_back_to_the_default() {
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        state.routes.insert("zen.exe".into(), "gone".into());
+        routing.apply(&state);
+        let control = routing.add_source(application("zen.exe"));
+        assert!(control.gain(Output::Monitor) > 0.0);
+    }
+
+    #[test]
+    fn the_virtual_microphone_ignores_the_master() {
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        set_volume(&mut state, MASTER, 0.0);
+        routing.apply(&state);
+        let control = routing.add_source(SourceKind::Microphone);
+        assert_eq!(control.gain(Output::Stream), 0.0);
+        assert_eq!(control.gain(Output::VirtualMicrophone), 1.0);
+    }
+
+    #[test]
+    fn meters_group_sources_by_channel_and_reset_on_read() {
+        let routing = Routing::default();
+        let quiet = routing.add_source(application("a.exe"));
+        let loud = routing.add_source(application("b.exe"));
+        quiet.peak(Output::Stream).record(0.2);
+        loud.peak(Output::Stream).record(0.6);
+        routing.master_meter(Output::Monitor).record(0.4);
+
+        let meters = routing.take_meters();
+        assert_eq!(meters.channels["aux"], LevelPeak { monitor: 0.0, stream: 0.6 });
+        assert_eq!(meters.channels["game"], LevelPeak::default());
+        assert_eq!(meters.master.monitor, 0.4);
+        assert_eq!(routing.take_meters().channels["aux"], LevelPeak::default());
+
+        routing.remove_source(&loud);
+        loud.peak(Output::Stream).record(0.6);
+        assert_eq!(routing.take_meters().channels["aux"].stream, 0.0);
+    }
+}

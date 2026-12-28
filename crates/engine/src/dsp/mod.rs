@@ -1,0 +1,8 @@
+//! Filtros e geradores. Nenhum aloca, trava ou faz E/S depois de criado.
+
+pub mod crossfade;
+pub mod cue;
+pub mod gate;
+pub mod limiter;
+pub mod resampler;
+pub mod smoothed_gain;

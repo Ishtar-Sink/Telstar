@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Todas as janelas só usam eventos e os comandos do próprio app.",
+  "windows": ["main", "overlay-volume", "overlay-microphone"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,9 @@
+.root {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: calc(var(--space) * 11);
+  height: calc(var(--space) * 11);
+  border: calc(var(--space) / 4) solid color-mix(in srgb, currentcolor 25%, transparent);
+  border-radius: var(--radius-md);
+}

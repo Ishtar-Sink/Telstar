@@ -1,0 +1,11 @@
+.text {
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}

@@ -1,0 +1,28 @@
+[package]
+name = "telstar"
+description = "Casca de desktop do Telstar."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# Embute a interface no executável; sem ela, o app procura o servidor de desenvolvimento.
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+telstar-core.workspace = true
+telstar-engine.workspace = true
+telstar-service.workspace = true
+serde.workspace = true
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+tracing.workspace = true
+tracing-appender = "0.2"
+tracing-subscriber = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"

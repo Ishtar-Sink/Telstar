@@ -1,0 +1,58 @@
+use std::sync::Arc;
+
+use tauri::ipc::Invoke;
+use tauri::{AppHandle, State};
+use telstar_core::{AudioApplication, AudioDevice, Command, EngineStatus, Meters, MixerState};
+use telstar_service::{CommandOrigin, MixerService};
+
+use crate::overlay;
+
+type Service<'a> = State<'a, Arc<MixerService>>;
+
+pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        get_state,
+        get_devices,
+        get_applications,
+        get_status,
+        get_meters,
+        execute,
+        hide_volume_overlay
+    ]
+}
+
+#[tauri::command]
+fn get_state(service: Service) -> MixerState {
+    service.state()
+}
+
+// Enumerar dispositivos pode demorar; fora da linha principal, a janela não trava.
+#[tauri::command(async)]
+fn get_devices(service: Service) -> Result<Vec<AudioDevice>, String> {
+    service.engine().devices().map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn get_applications(service: Service) -> Vec<AudioApplication> {
+    service.engine().applications()
+}
+
+#[tauri::command]
+fn get_status(service: Service) -> EngineStatus {
+    service.engine().status()
+}
+
+#[tauri::command]
+fn get_meters(service: Service) -> Meters {
+    service.engine().meters()
+}
+
+#[tauri::command]
+fn execute(service: Service, command: Command) -> Result<MixerState, String> {
+    service.execute(command, CommandOrigin::Interface).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn hide_volume_overlay(app: AppHandle) {
+    overlay::hide_volume(&app);
+}

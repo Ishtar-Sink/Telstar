@@ -1,0 +1,65 @@
+/* A janela tem 260 × 64 px, definidos no Rust; o cartão a ocupa inteira. */
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s2);
+  width: calc(var(--space) * 65);
+  height: calc(var(--space) * 16);
+  padding: 0 var(--s4);
+  border: calc(var(--space) / 4) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--elevation-2) 95%, transparent);
+  color: var(--text);
+  font-size: var(--font-size-md);
+}
+
+.card[data-fading] {
+  opacity: 0;
+  transition: opacity var(--fade) linear;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.label {
+  overflow: hidden;
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon {
+  flex: none;
+  color: var(--text-faint);
+  opacity: 0.6;
+}
+
+.icon[data-lit='true'] {
+  color: var(--channel-color);
+  opacity: 1;
+}
+
+.value {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: calc(var(--space) * 1.5);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+
+.fill {
+  display: block;
+  width: calc(var(--volume) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--channel-color);
+}
