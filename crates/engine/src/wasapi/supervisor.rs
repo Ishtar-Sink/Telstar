@@ -15,6 +15,7 @@ use super::{
     capture, devices,
     error::StreamError,
     graph::Graph,
+    hidden_session::{HiddenSessions, HIDDEN_SESSION},
     managed_stream::ManagedStream,
     process::{display_name, ProcessSnapshot},
     render,
@@ -24,7 +25,7 @@ use super::{
 };
 use crate::{
     capture_plan::{plan_captures, CapturePlan, ProcessInfo, ProcessKey, ProcessTable},
-    routing::SourceKind,
+    routing::{Output, SourceKind},
     status::{Pulse, RoleState},
     system_sounds,
 };
@@ -52,6 +53,7 @@ pub struct Supervisor {
     graph: Graph,
     outputs: [DeviceSlot; 3],
     microphone: DeviceSlot,
+    hidden_sessions: HiddenSessions,
     sink: SinkWatcher,
     sink_pulse: Arc<Pulse>,
     captures: HashMap<ProcessKey, (ProcessInfo, ManagedStream)>,
@@ -67,6 +69,7 @@ impl Supervisor {
             graph,
             outputs: Default::default(),
             microphone: DeviceSlot::default(),
+            hidden_sessions: HiddenSessions::default(),
             sink: SinkWatcher::default(),
             sink_pulse: Arc::default(),
             captures: HashMap::new(),
@@ -95,6 +98,7 @@ impl Supervisor {
     fn reconcile(&mut self) {
         let devices = self.shared.routing.devices();
         let now = Instant::now();
+        self.hidden_sessions.maintain(&devices);
         self.reconcile_outputs(&devices, now);
         self.reconcile_microphone(&devices, now);
         self.reconcile_sink(&devices, now);
@@ -108,10 +112,12 @@ impl Supervisor {
             let wanted = devices.get(role);
             let is_loop = wanted.is_some() && wanted == devices.sink.as_ref();
             self.closing.extend(slot.assign(wanted.filter(|_| !is_loop)));
+            // No mixer do Windows, só faz sentido o volume do que o usuário ouve.
+            let session = (lane.output != Output::Monitor).then_some(HIDDEN_SESSION);
             slot.maintain(now, |device| {
                 let (mixer, dry_outs) = (lane.mixer.clone(), lane.dry_outs.clone());
                 Worker::spawn("telstar-output", move |context| {
-                    render::run(&device, &mixer, &dry_outs, context)
+                    render::run(&device, session, &mixer, &dry_outs, context)
                 })
             });
             let state = if is_loop {

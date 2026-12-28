@@ -5,6 +5,7 @@ mod devices;
 mod error;
 mod format;
 mod graph;
+mod hidden_session;
 mod managed_stream;
 mod process;
 mod render;

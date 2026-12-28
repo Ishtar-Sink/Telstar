@@ -54,6 +54,10 @@ Eventos: `mixer://state` (`MixerState`), `mixer://level-feedback` (`LevelFeedbac
 
 Janelas: `main`; `overlay-volume` e `overlay-microphone`, transparentes, sempre no topo e que não recebem clique. As três carregam o mesmo pacote e escolhem a tela pelo rótulo da janela. O Rust posiciona, mostra e esconde a janela do microfone conforme o estado e mostra a de volume a cada `level-feedback`; a página desenha o conteúdo e, na de volume, faz o esmaecer depois de 1,5 s e pede `hide_volume_overlay` ao final.
 
+## No mixer do Windows
+
+Só a saída que o usuário ouve aparece. Os cabos e a captura dos programas entram numa sessão escondida, criada em `crates/engine/src/wasapi/hidden_session.rs` nos quatro dispositivos do mixer. Se um programa tocar em outro dispositivo, a captura ainda cria uma linha lá.
+
 ## O vigia
 
 É o programa que o atalho e o início automático abrem. `telstar-guardian.exe` fica ao lado de `telstar.exe`.
@@ -64,5 +68,6 @@ Janelas: `main`; `overlay-volume` e `overlay-microphone`, transparentes, sempre 
 - Quando o motor volta, passa a saída para o cabo e só então devolve às caixas o volume que elas tinham.
 - Reabre o app depois de uma queda, com espera crescente. Saída normal (código 0) encerra o vigia.
 - Só mexe na saída padrão com `behavior.manageDefaultDevice` ligado e `sink` e `monitor` escolhidos.
+- Ao ligar a troca, assume a partir de qualquer saída, inclusive a de outro mixer. Depois disso, uma saída escolhida no Windows é respeitada, até a troca ser desligada e ligada de novo.
 
 O estado fica em `%APPDATA%\dev.ishtarsink.telstar\state.json` e o registro em `%LOCALAPPDATA%\dev.ishtarsink.telstar\logs`.

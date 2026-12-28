@@ -7,6 +7,7 @@ use std::{
 };
 
 use ::wasapi::Direction;
+use windows_core::GUID;
 
 use super::{
     devices,
@@ -27,6 +28,7 @@ const UNITS_PER_SECOND: usize = 10_000_000;
 /// Toca a mixagem no dispositivo até receber o pedido de parada.
 pub fn run(
     device_id: &str,
+    session: Option<GUID>,
     mixer: &Mutex<OutputMixer>,
     dry_outs: &AtomicU32,
     context: &WorkerContext,
@@ -37,7 +39,7 @@ pub fn run(
         return Ok(());
     }
     let mut client = devices::open(device_id)?.get_iaudioclient()?;
-    let ready = initialize(&mut client, Direction::Render)?;
+    let ready = initialize(&mut client, Direction::Render, session)?;
     let renderer = client.get_audiorenderclient()?;
     let mut block = vec![SILENCE; client.get_buffer_size()? as usize];
     let (period, _) = client.get_device_period()?;

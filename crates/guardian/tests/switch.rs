@@ -237,12 +237,29 @@ fn turning_the_permission_off_gives_the_sound_back_only_once() {
 }
 
 #[test]
+fn turning_the_permission_on_takes_over_from_any_output() {
+    let pc = Shared::new();
+    pc.choose_default(HEADSET);
+    let mut switch = on_cable(&pc);
+
+    pc.choose_default(HEADSET);
+    pc.edit(|pc| pc.settings.manage_default_device = false);
+    to_cable(&pc, &mut switch, 1_000);
+    assert_eq!(pc.defaults(), [HEADSET; 3]);
+
+    pc.edit(|pc| pc.settings.manage_default_device = true);
+    to_cable(&pc, &mut switch, 2_000);
+    assert_eq!(pc.defaults(), [CABLE; 3], "ligar de novo vale como nova autorização");
+}
+
+#[test]
 fn another_output_chosen_by_the_user_is_respected() {
     let pc = Shared::new();
+    drop(on_cable(&pc));
     pc.choose_default(HEADSET);
     let mut switch = switch(&pc);
     to_cable(&pc, &mut switch, 0);
-    assert_eq!(pc.defaults(), [HEADSET; 3]);
+    assert_eq!(pc.defaults(), [HEADSET; 3], "vale também depois de reabrir");
 
     pc.choose_default(SPEAKERS);
     to_cable(&pc, &mut switch, 1_000);

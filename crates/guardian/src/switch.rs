@@ -61,10 +61,12 @@ impl<E: AudioEndpoints, R: RecordStore> OutputSwitch<E, R> {
     /// Entrega a saída padrão ao cabo, uma vez, e depois devolve às caixas o volume delas.
     pub fn to_cable(&mut self, settings: &Settings, now: Duration) -> PortResult<()> {
         let Some(handover) = settings.handover() else {
+            self.record.accepted_sink = None;
             if !self.record.held_cables.is_empty() {
                 return self.to_speakers(settings);
             }
             self.engaged = None;
+            self.persist();
             return self.restore_volumes(now);
         };
         if self.engaged.as_ref() != Some(&handover) {
@@ -79,7 +81,10 @@ impl<E: AudioEndpoints, R: RecordStore> OutputSwitch<E, R> {
         };
         let sink = &handover.sink;
         let on_cable = current == *sink || self.record.held_cables.contains(&current);
+        // Ligar a troca autoriza sair de qualquer saída, como a de outro mixer.
+        let is_first_time = self.record.accepted_sink.as_ref() != Some(sink);
         let is_ours = on_cable
+            || is_first_time
             || current == handover.monitor
             || self.record.fallback.as_ref() == Some(&current);
         if !is_ours {
@@ -106,6 +111,7 @@ impl<E: AudioEndpoints, R: RecordStore> OutputSwitch<E, R> {
         log::write(&format!("som entregue ao cabo {sink}"));
         self.record.held_cables.retain(|cable| cable == sink);
         self.record.fallback = None;
+        self.record.accepted_sink = Some(sink.clone());
         self.persist();
         self.engaged = Some(handover);
         self.moved_at = Some(now);

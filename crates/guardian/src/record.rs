@@ -22,6 +22,9 @@ pub struct Record {
     pub previous_default: Option<DeviceId>,
     /// Saída que recebeu o som na última devolução.
     pub fallback: Option<DeviceId>,
+    /// Cabo já entregue desde que a troca foi autorizada. Daí em diante, outra saída é escolha do
+    /// usuário.
+    pub accepted_sink: Option<DeviceId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

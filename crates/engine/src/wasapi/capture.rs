@@ -4,12 +4,14 @@ use std::{
 };
 
 use ::wasapi::{AudioClient, Direction};
+use windows_core::GUID;
 
 use super::{
     devices,
     error::StreamError,
     format::{as_bytes_mut, initialize},
     graph::SourceFeed,
+    hidden_session::HIDDEN_SESSION,
     worker::{WorkerContext, POLL_MS},
 };
 use crate::{
@@ -27,8 +29,9 @@ pub fn run_process(
     context: &WorkerContext,
 ) -> Result<(), StreamError> {
     let client = AudioClient::new_application_loopback_client(process, true).join()?;
+    let session = Some(HIDDEN_SESSION);
     // Um programa calado pode não gerar pacotes, então a falta deles não é erro.
-    read_packets(client, None, context, |packet, has_gap| {
+    read_packets(client, session, None, context, |packet, has_gap| {
         feed.write(packet);
         if has_gap {
             feed.record_gap();
@@ -44,7 +47,7 @@ pub fn run_microphone(
 ) -> Result<(), StreamError> {
     let client = devices::open(device_id)?.get_iaudioclient()?;
     let mut chain = MicrophoneChain::new(settings);
-    read_packets(client, Some(MICROPHONE_STALL_LIMIT), context, |packet, has_gap| {
+    read_packets(client, None, Some(MICROPHONE_STALL_LIMIT), context, |packet, has_gap| {
         chain.process(packet, |block| feed.write(block));
         if has_gap {
             feed.record_gap();
@@ -54,11 +57,12 @@ pub fn run_microphone(
 
 fn read_packets(
     mut client: AudioClient,
+    session: Option<GUID>,
     stall_limit: Option<Duration>,
     context: &WorkerContext,
     mut on_packet: impl FnMut(&[Frame], bool),
 ) -> Result<(), StreamError> {
-    let ready = initialize(&mut client, Direction::Capture)?;
+    let ready = initialize(&mut client, Direction::Capture, session)?;
     let reader = client.get_audiocaptureclient()?;
     let mut buffer = vec![SILENCE; MAX_PACKET];
     client.start_stream()?;

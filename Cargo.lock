@@ -3458,7 +3458,7 @@ dependencies = [
 
 [[package]]
 name = "telstar"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "tauri",
@@ -3475,7 +3475,7 @@ dependencies = [
 
 [[package]]
 name = "telstar-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3484,7 +3484,7 @@ dependencies = [
 
 [[package]]
 name = "telstar-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "nnnoiseless",
@@ -3492,13 +3492,14 @@ dependencies = [
  "telstar-core",
  "tracing",
  "wasapi",
+ "windows",
  "windows-core 0.101.0",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "telstar-guardian"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3511,7 +3512,7 @@ dependencies = [
 
 [[package]]
 name = "telstar-service"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "futures-util",
