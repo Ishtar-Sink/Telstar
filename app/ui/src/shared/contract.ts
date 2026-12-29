@@ -26,6 +26,29 @@ export interface Channel {
   color: string;
   kind: ChannelKind;
   levels: MixLevels;
+  /** Segura o volume; o mudo continua livre. */
+  locked: boolean;
+  equalizer: Equalizer;
+}
+
+/** Centro de cada faixa do equalizador, em Hz. */
+export const BAND_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
+export const MAX_BAND_DB = 12;
+
+export interface Equalizer {
+  /** `null` depois de mexer numa faixa à mão. */
+  preset: string | null;
+  /** Ganho de cada faixa, em dB. */
+  bands: number[];
+}
+
+export type PresetGroup = 'general' | 'game' | 'music' | 'voice' | 'custom';
+
+export interface EqualizerPreset {
+  id: string;
+  name: string;
+  group: PresetGroup;
+  bands: number[];
 }
 
 export type DeviceRole = 'sink' | 'monitor' | 'stream' | 'microphone' | 'virtualMicrophone';
@@ -69,6 +92,10 @@ export interface MixerState {
   defaultChannel: string;
   /** Executável em minúsculas para o ID do canal. */
   routes: Record<string, string>;
+  /** Nomes dados pelo usuário, com a mesma chave de `routes`. */
+  applicationNames: Record<string, string>;
+  /** Só os salvos pelo usuário; os prontos vêm de `getEqualizerPresets`. */
+  equalizerPresets: EqualizerPreset[];
   devices: Devices;
   microphone: MicrophoneProcessing;
   overlay: OverlaySettings;
@@ -126,6 +153,13 @@ export type Command =
   | { type: 'removeChannel'; id: string }
   | { type: 'setDefaultChannel'; id: string }
   | { type: 'routeApplication'; executable: string; channel: string | null }
+  | { type: 'setChannelLocked'; id: string; locked: boolean }
+  | { type: 'renameApplication'; executable: string; name: string | null }
+  | { type: 'setEqualizerBands'; channel: string; bands: number[] }
+  | { type: 'applyEqualizerPreset'; channel: string; preset: string }
+  | { type: 'cycleEqualizerPreset'; channel: string; presets: string[] }
+  | { type: 'saveEqualizerPreset'; channel: string; name: string }
+  | { type: 'removeEqualizerPreset'; preset: string }
   | { type: 'setDevice'; role: DeviceRole; device: string | null }
   | { type: 'setMicrophoneProcessing'; settings: MicrophoneProcessing }
   | { type: 'setOverlay'; settings: OverlaySettings }

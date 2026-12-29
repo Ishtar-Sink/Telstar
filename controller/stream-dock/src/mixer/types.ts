@@ -20,11 +20,22 @@ export interface Channel {
   color: string;
   kind: "application" | "microphone";
   levels: MixLevels;
+  /** Volume bloqueado; o mudo continua livre. Ausente num app anterior à 0.2.0. */
+  locked?: boolean;
+  /** Ausente num app anterior à 0.2.0. `preset` é `null` num ajuste feito à mão. */
+  equalizer?: { preset: string | null };
+}
+
+export interface EqualizerPreset {
+  id: string;
+  name: string;
 }
 
 export interface MixerState {
   master: MixLevels;
   channels: Channel[];
+  /** Os ajustes salvos pelo usuário. */
+  equalizerPresets?: EqualizerPreset[];
   devices: {
     sink: string | null;
     monitor: string | null;
@@ -49,4 +60,11 @@ export type LevelCommand =
   | { type: "setMuted"; target: string; mix: MixSelection; muted: boolean }
   | { type: "toggleMuted"; target: string; mix: MixSelection };
 
-export type Command = LevelCommand | { type: "setDevice"; role: SwitchableRole; device: string };
+export type EqualizerCommand =
+  | { type: "applyEqualizerPreset"; channel: string; preset: string }
+  | { type: "cycleEqualizerPreset"; channel: string; presets: string[] };
+
+export type Command =
+  | LevelCommand
+  | EqualizerCommand
+  | { type: "setDevice"; role: SwitchableRole; device: string };

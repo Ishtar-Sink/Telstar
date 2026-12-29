@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
 import type { Mix } from '../../shared/contract';
@@ -14,16 +15,26 @@ export interface FaderProps {
   mix: Mix;
   volume: number;
   muted: boolean;
+  /** Mostra o volume, mas não deixa mudar. */
+  locked?: boolean;
   onVolumeChange: (volume: number) => Promise<void>;
 }
 
-export function Fader({ label, target, mix, volume, muted, onVolumeChange }: FaderProps) {
+export function Fader({
+  label,
+  target,
+  mix,
+  volume,
+  muted,
+  locked = false,
+  onVolumeChange,
+}: FaderProps) {
   const control = useOptimisticValue(volume, onVolumeChange);
-  const { slider, thumb, handlers } = useFaderGestures(control);
+  const { slider, thumb, handlers } = useFaderGestures(control, locked);
   const shown = percent(control.value);
 
   return (
-    <div className={styles.root} data-muted={muted || undefined}>
+    <div className={styles.root} data-muted={muted || undefined} data-locked={locked || undefined}>
       <div className={styles.lane}>
         <div
           ref={slider}
@@ -32,17 +43,22 @@ export function Fader({ label, target, mix, volume, muted, onVolumeChange }: Fad
           role="slider"
           tabIndex={0}
           aria-label={label}
+          aria-readonly={locked}
           aria-orientation="vertical"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(control.value * 100)}
           aria-valuetext={muted ? `${shown}, mudo` : shown}
-          title="Dois cliques voltam para 70%"
+          title={
+            locked ? 'Volume bloqueado. Desbloqueie no menu do canal' : 'Dois cliques voltam para 70%'
+          }
           {...handlers}
         >
           <span className={styles.track} />
           <span className={styles.fill} />
-          <span ref={thumb} className={styles.thumb} />
+          <span ref={thumb} className={styles.thumb}>
+            {locked ? <Lock size={12} aria-hidden="true" /> : null}
+          </span>
         </div>
         <PeakMeter target={target} mix={mix} />
       </div>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Configurações da ação</title>
+    <link rel="stylesheet" href="inspector.css" />
+  </head>
+  <body>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <form data-action="equalizer">
+      <label class="field"><span>Canal</span><select data-setting="target" data-options="channels"></select></label>
+      <label class="field">
+        <span>Ao apertar</span>
+        <select data-setting="mode">
+          <option value="fixed">Usar um ajuste</option>
+          <option value="cycle">Alternar entre vários</option>
+        </select>
+      </label>
+      <label class="field" data-visible-when="mode=fixed"><span>Ajuste</span><select data-setting="preset" data-options="presets"></select></label>
+      <div data-visible-when="mode=cycle">
+        <div class="field">
+          <span id="presets-label">Ajustes</span>
+          <div class="choices" role="group" aria-labelledby="presets-label" data-choices="presets" data-options="presets"></div>
+        </div>
+        <p class="hint">Marque dois ou mais. Cada toque passa para o próximo, na ordem da lista.</p>
+      </div>
+      <p class="hint">Os ajustes que você salvar no app também aparecem aqui.</p>
+    </form>
+    <script src="inspector.js"></script>
+  </body>
+</html>

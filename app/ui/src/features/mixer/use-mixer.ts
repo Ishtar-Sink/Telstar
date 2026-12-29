@@ -6,6 +6,7 @@ import type {
   AudioApplication,
   AudioDevice,
   EngineStatus,
+  EqualizerPreset,
   MixerState,
 } from '../../shared/contract';
 import { useMixerState } from '../../shared/hooks/use-mixer-state';
@@ -18,6 +19,8 @@ export interface Mixer {
   state: MixerState | null;
   devices: AudioDevice[] | null;
   applications: AudioApplication[];
+  /** Os prontos e os do usuário. */
+  presets: EqualizerPreset[];
   status: EngineStatus | null;
   error: string | null;
   actions: MixerActions;
@@ -36,6 +39,7 @@ function describeError(reason: unknown): string {
 export function useMixer(backend: MixerBackend): Mixer {
   const state = useMixerState(backend);
   const [devices, setDevices] = useState<AudioDevice[] | null>(null);
+  const [builtInPresets, setBuiltInPresets] = useState<EqualizerPreset[]>([]);
   const [applications, setApplications] = useState<AudioApplication[]>([]);
   const [status, setStatus] = useState<EngineStatus | null>(null);
   const [error, setError] = useState<{ message: string } | null>(null);
@@ -53,6 +57,17 @@ export function useMixer(backend: MixerBackend): Mixer {
     window.addEventListener('focus', refreshDevices);
     return () => window.removeEventListener('focus', refreshDevices);
   }, [refreshDevices]);
+
+  useEffect(() => {
+    backend.getEqualizerPresets().then(setBuiltInPresets, (reason) =>
+      setError({ message: `Não deu para listar os ajustes: ${describeError(reason)}` }),
+    );
+  }, [backend]);
+  const ownPresets = state?.equalizerPresets;
+  const presets = useMemo(
+    () => [...builtInPresets, ...(ownPresets ?? [])],
+    [builtInPresets, ownPresets],
+  );
 
   usePolling(
     useCallback(async () => {
@@ -86,5 +101,14 @@ export function useMixer(backend: MixerBackend): Mixer {
     [backend],
   );
 
-  return { state, devices, applications, status, error: error?.message ?? null, actions, refreshDevices };
+  return {
+    state,
+    devices,
+    applications,
+    presets,
+    status,
+    error: error?.message ?? null,
+    actions,
+    refreshDevices,
+  };
 }

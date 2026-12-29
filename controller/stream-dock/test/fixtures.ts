@@ -1,6 +1,6 @@
 import type { Logger } from "../src/logger";
 import type { MixerSnapshot } from "../src/mixer/mixer-client";
-import type { AudioDevice, MixerState } from "../src/mixer/types";
+import type { AudioDevice, EqualizerPreset, MixerState } from "../src/mixer/types";
 
 export const silentLogger: Logger = { info: () => {}, error: () => {} };
 
@@ -16,6 +16,7 @@ export function createState(): MixerState {
         color: "#10b981",
         kind: "application",
         levels: { monitor: level(0.7), stream: level(0.4) },
+        equalizer: { preset: "flat" },
       },
       {
         id: "mic",
@@ -23,8 +24,10 @@ export function createState(): MixerState {
         color: "#f59e0b",
         kind: "microphone",
         levels: { monitor: level(1, true), stream: level(1) },
+        equalizer: { preset: null },
       },
     ],
+    equalizerPresets: [{ id: "preset-1", name: "Meu som" }],
     devices: {
       sink: "cable-in",
       monitor: "phones",
@@ -47,16 +50,22 @@ export const DEVICES: AudioDevice[] = [
   { id: "headset-mic", name: "Microfone do Headset (CORSAIR VIRTUOSO)", direction: "input" },
 ];
 
+export const PRESETS: EqualizerPreset[] = [
+  { id: "flat", name: "Plano" },
+  { id: "footsteps", name: "Passos" },
+  { id: "warm-voice", name: "Voz encorpada" },
+];
+
 export function createSnapshot(change: (state: MixerState) => void = () => {}): MixerSnapshot {
   const state = createState();
   change(state);
-  return { state, devices: DEVICES };
+  return { state, devices: DEVICES, presets: [...PRESETS, ...(state.equalizerPresets ?? [])] };
 }
 
 export async function waitUntil(condition: () => boolean, timeoutMs = 5000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = performance.now() + timeoutMs;
   while (!condition()) {
-    if (Date.now() > deadline) throw new Error(`Tempo esgotado: ${condition}`);
+    if (performance.now() > deadline) throw new Error(`Tempo esgotado: ${condition}`);
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }

@@ -1,5 +1,6 @@
 import type { MenuItem } from '@ishtar-sink/vega';
-import { Undo2 } from 'lucide-react';
+import { Pencil, Undo2 } from 'lucide-react';
+import { useState } from 'react';
 
 import { useMixerActions } from '../../shared/backend-context';
 import type { Channel } from '../../shared/contract';
@@ -7,6 +8,7 @@ import { AnchoredMenu } from '../../shared/ui/anchored-menu';
 import styles from './application-chip.module.css';
 import { startApplicationDrag } from './application-drag';
 import type { ChannelApplication } from './group-applications';
+import { RenameApplicationDialog } from './rename-application-dialog';
 
 interface ApplicationChipProps {
   application: ChannelApplication;
@@ -15,10 +17,11 @@ interface ApplicationChipProps {
   destinations: Channel[];
 }
 
-/** Um programa: arrastável para outro canal, ou movido pelo menu que ele abre. */
+/** Um programa: arrastável para outro canal, ou movido e renomeado pelo menu que ele abre. */
 export function ApplicationChip({ application, channelId, destinations }: ApplicationChipProps) {
   const { execute } = useMixerActions();
-  const { executable, displayName, active, hasOwnRoute } = application;
+  const [isRenaming, setRenaming] = useState(false);
+  const { executable, displayName, originalName, active, hasOwnRoute } = application;
   const route = (channel: string | null) =>
     void execute({ type: 'routeApplication', executable, channel });
 
@@ -39,21 +42,39 @@ export function ApplicationChip({ application, channelId, destinations }: Applic
     });
   }
 
+  const canMove = items.length > 0;
+  items.push({
+    id: 'rename',
+    label: 'Renomear…',
+    icon: <Pencil size={16} />,
+    onSelect: () => setRenaming(true),
+  });
+
   return (
-    <AnchoredMenu
-      className={styles.root}
-      draggable={items.length > 0}
-      onDragStart={(event) => startApplicationDrag(event, executable)}
-      label={`${displayName}${active ? '' : ', sem som agora'}: mover para…`}
-      title={`${displayName}: arraste ou clique para mover`}
-      trigger={
-        <>
-          <span className={styles.dot} aria-hidden="true" />
-          <span className={styles.name}>{displayName}</span>
-        </>
-      }
-      triggerClassName={active ? styles.trigger : `${styles.trigger} ${styles.inactive}`}
-      items={items}
-    />
+    <>
+      <AnchoredMenu
+        className={styles.root}
+        draggable={canMove}
+        onDragStart={(event) => startApplicationDrag(event, executable)}
+        label={`${displayName}${active ? '' : ', sem som agora'}: opções`}
+        title={`${displayName}: arraste para mover ou clique para ver as opções`}
+        trigger={
+          <>
+            <span className={styles.dot} aria-hidden="true" />
+            <span className={styles.name}>{displayName}</span>
+          </>
+        }
+        triggerClassName={active ? styles.trigger : `${styles.trigger} ${styles.inactive}`}
+        items={items}
+      />
+      {isRenaming ? (
+        <RenameApplicationDialog
+          name={displayName}
+          originalName={originalName}
+          onConfirm={(name) => void execute({ type: 'renameApplication', executable, name })}
+          onClose={() => setRenaming(false)}
+        />
+      ) : null}
+    </>
   );
 }

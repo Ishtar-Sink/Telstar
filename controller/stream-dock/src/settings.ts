@@ -10,12 +10,18 @@ export const DEFAULT_SETTINGS = {
   "set-volume": { target: MASTER_TARGET, mix: "monitor", volume: 50 },
   "output-device": { mode: "fixed", device: "", alternateDevice: "" },
   "input-device": { mode: "fixed", device: "", alternateDevice: "" },
+  equalizer: { target: "", mode: "fixed", preset: "", presets: [] },
 } as const;
 
 export type ActionName = keyof typeof DEFAULT_SETTINGS;
 
 export function readText(value: unknown, fallback: string): string {
   return typeof value === "string" && value !== "" ? value : fallback;
+}
+
+export function readTextList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string" && item !== "");
 }
 
 export function readInteger(value: unknown, fallback: number, min: number, max: number): number {

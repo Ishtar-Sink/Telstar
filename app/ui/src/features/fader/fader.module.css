@@ -103,3 +103,17 @@
 .root[data-muted] .value {
   color: var(--text-muted);
 }
+
+.root[data-locked] .slider,
+.root[data-locked] .thumb {
+  cursor: default;
+}
+
+/* O cadeado ocupa o lugar da marca do botão. */
+.root[data-locked] .thumb {
+  color: var(--text-muted);
+}
+
+.root[data-locked] .thumb::after {
+  content: none;
+}

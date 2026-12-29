@@ -1,0 +1,96 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: calc(var(--space) * 8);
+  padding: 0 var(--s2);
+  border: calc(var(--space) / 4) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.trigger:hover {
+  color: var(--text);
+}
+
+.trigger:focus-visible,
+.slider:focus-visible {
+  outline: calc(var(--space) / 2) solid var(--primary);
+  outline-offset: calc(var(--space) / 2);
+}
+
+.current {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
+.row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Na linha do campo, e não na do rótulo. */
+.row > button {
+  margin-top: calc(var(--space) * 4.75);
+}
+
+.bands {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s1);
+}
+
+.band {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.slider {
+  height: calc(var(--space) * 40);
+  margin: 0;
+  accent-color: var(--primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  direction: rtl;
+  writing-mode: vertical-lr;
+}
+
+.gain {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.frequency {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-height: 600px) {
+  .slider {
+    height: calc(var(--space) * 28);
+  }
+}

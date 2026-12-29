@@ -14,10 +14,11 @@ interface MixColumnProps {
   name: string;
   mix: Mix;
   level: Level;
+  locked: boolean;
 }
 
 /** Um controle e o mudo dele, para uma mixagem. */
-export function MixColumn({ target, name, mix, level }: MixColumnProps) {
+export function MixColumn({ target, name, mix, level, locked }: MixColumnProps) {
   const { execute } = useMixerActions();
   const muted = useOptimisticValue(level.muted, (next) =>
     execute({ type: 'setMuted', target, mix, muted: next }),
@@ -38,6 +39,7 @@ export function MixColumn({ target, name, mix, level }: MixColumnProps) {
         mix={mix}
         volume={level.volume}
         muted={muted.value}
+        locked={locked}
         onVolumeChange={(volume) => execute({ type: 'setVolume', target, mix, volume })}
       />
       <button

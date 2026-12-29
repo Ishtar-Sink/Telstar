@@ -1,7 +1,7 @@
 import { createServer, type IncomingHttpHeaders, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Command, MixerState } from "../src/mixer/types";
-import { createState, DEVICES } from "./fixtures";
+import { createState, DEVICES, PRESETS } from "./fixtures";
 
 /** API do mixer de mentira, com as mesmas recusas de `Host` e `Origin` da verdadeira. */
 export class FakeMixer {
@@ -34,6 +34,8 @@ export class FakeMixer {
         fail(response, 403, "pedido recusado");
       } else if (url === "/v1/devices") {
         reply(response, DEVICES);
+      } else if (url === "/v1/equalizer-presets") {
+        reply(response, PRESETS);
       } else if (url === "/v1/events") {
         if (!this.hangEvents) this.openStream(response);
       } else if (url === "/v1/commands" && request.method === "POST") {
@@ -112,6 +114,13 @@ function fail(response: ServerResponse, status: number, error: string): void {
 function apply(state: MixerState, command: Command): void {
   if (command.type === "setDevice") {
     state.devices[command.role] = command.device;
+    return;
+  }
+  if (command.type === "applyEqualizerPreset" || command.type === "cycleEqualizerPreset") {
+    const channel = state.channels.find(({ id }) => id === command.channel)!;
+    const presets = "presets" in command ? command.presets : [command.preset];
+    const next = (presets.indexOf(channel.equalizer?.preset ?? "") + 1) % presets.length;
+    channel.equalizer = { preset: presets[next]! };
     return;
   }
   const levels =

@@ -12,10 +12,11 @@ export function wrapTitle(text: string): string {
       lines.push(word);
     }
   }
-  const visible = lines.slice(0, MAX_LINES).map(shorten);
+  const visible = lines.slice(0, MAX_LINES).map(shortenLine);
   return visible.join("\n");
 }
 
-function shorten(line: string): string {
+/** Corta o texto para caber numa linha da tecla. */
+export function shortenLine(line: string): string {
   return line.length > MAX_COLUMNS ? `${line.slice(0, MAX_COLUMNS - 1)}…` : line;
 }

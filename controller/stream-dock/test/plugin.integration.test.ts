@@ -104,6 +104,16 @@ it("atende as teclas de mudo, volume fixo e saída", async () => {
   await waitUntil(() => title("fixed") === "Jogo\n60%" && state("fixed") === 0);
 });
 
+it("roda os ajustes do equalizador de um canal", async () => {
+  const settings = { target: "game", mode: "cycle", presets: ["footsteps", "preset-1"] };
+  emit("willAppear", "equalizer", "eq", { settings });
+  await waitUntil(() => title("eq") === "Jogo\nPlano");
+  for (const name of ["Passos", "Meu som", "Passos"]) {
+    emit("keyDown", "equalizer", "eq", { settings });
+    await waitUntil(() => title("eq") === `Jogo\n${name}` && state("eq") === 1);
+  }
+});
+
 it("nunca liga o retorno do microfone em Ambas e troca o microfone", async () => {
   const settings = { target: "mic", mix: "both" };
   const mic = () => mixer.state.channels[1]!.levels;

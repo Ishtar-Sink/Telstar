@@ -2,18 +2,21 @@ import type { Logger } from "../logger";
 import { CommandQueue } from "./command-queue";
 import { RejectedRequestError, type MixerApi } from "./mixer-api";
 import { StateStream } from "./state-stream";
-import type { AudioDevice, Command, MixerState } from "./types";
+import type { AudioDevice, Command, EqualizerPreset, MixerState } from "./types";
 
 /** O que o plugin sabe do mixer enquanto ele está no ar. */
 export interface MixerSnapshot {
   state: MixerState;
   devices: AudioDevice[];
+  /** Os ajustes de equalizador prontos e os do usuário. */
+  presets: EqualizerPreset[];
 }
 
 /** Fachada do mixer: o estado vivo, que só vem do fluxo de eventos, e o envio de comandos. */
 export class MixerClient {
   private state: MixerState | undefined;
   private devices: AudioDevice[] = [];
+  private builtInPresets: EqualizerPreset[] = [];
   private readonly stream: StateStream;
   private readonly queue: CommandQueue;
 
@@ -32,7 +35,9 @@ export class MixerClient {
 
   /** `undefined` enquanto o app está fechado. */
   get snapshot(): MixerSnapshot | undefined {
-    return this.state && { state: this.state, devices: this.devices };
+    if (!this.state) return undefined;
+    const presets = [...this.builtInPresets, ...(this.state.equalizerPresets ?? [])];
+    return { state: this.state, devices: this.devices, presets };
   }
 
   start(): void {
@@ -56,6 +61,15 @@ export class MixerClient {
     }
   }
 
+  private async loadPresets(): Promise<void> {
+    try {
+      this.builtInPresets = await this.api.getEqualizerPresets();
+      this.onChange();
+    } catch (error) {
+      this.logger.error(`Falha ao listar os ajustes do equalizador: ${error}`);
+    }
+  }
+
   private async send(command: Command): Promise<void> {
     if (!this.state) throw new Error("o app está fechado");
     try {
@@ -75,6 +89,7 @@ export class MixerClient {
     this.state = state;
     this.onChange();
     // A lista de dispositivos não vem nos eventos; estes são os momentos em que ela importa.
+    if (connected) void this.loadPresets();
     if (connected || deviceChanged) void this.refreshDevices();
   }
 

@@ -45,6 +45,27 @@ input:invalid {
   border-color: #ff6b70;
 }
 
+.choices {
+  display: grid;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.choices input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #3ecf8e;
+}
+
 .hint {
   margin: 8px 0 0;
   color: #b3b8c4;

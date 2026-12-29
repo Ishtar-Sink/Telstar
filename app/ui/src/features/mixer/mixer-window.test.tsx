@@ -49,7 +49,48 @@ describe('controles independentes', () => {
   });
 });
 
+describe('volume bloqueado', () => {
+  it('não muda por teclado nem dois cliques, mas silencia e desbloqueia', async () => {
+    const { commands, user } = await openMixer();
+    const menu = screen.getByRole('button', { name: 'Opções de Microfone' });
+    await user.click(menu);
+    await user.click(screen.getByRole('menuitem', { name: 'Bloquear volume' }));
+    const slider = screen.getByRole('slider', { name: 'Microfone na live' });
+    await waitFor(() => expect(slider).toHaveAttribute('aria-readonly', 'true'));
+    fireEvent.keyDown(slider, { key: 'Home' });
+    fireEvent.doubleClick(slider);
+    fireEvent.wheel(slider, { deltaY: 300 });
+    await user.click(screen.getByRole('button', { name: 'Silenciar Microfone na live' }));
+    await user.click(menu);
+    await user.click(screen.getByRole('menuitem', { name: 'Desbloquear volume' }));
+    expect(commands).toEqual([
+      { type: 'setChannelLocked', id: 'mic', locked: true },
+      { type: 'setMuted', target: 'mic', mix: 'stream', muted: true },
+      { type: 'setChannelLocked', id: 'mic', locked: false },
+    ]);
+  });
+});
+
 describe('programas', () => {
+  it('renomeia e volta ao nome original', async () => {
+    const { commands, user } = await openMixer();
+    const rename = async (current: RegExp, name: string) => {
+      await user.click(await screen.findByRole('button', { name: current }));
+      await user.click(screen.getByRole('menuitem', { name: 'Renomear…' }));
+      const field = screen.getByRole('textbox', { name: 'Nome' });
+      await user.clear(field);
+      if (name) await user.type(field, name);
+      await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    };
+    await rename(/^Spotify/, 'Minhas músicas');
+    await rename(/^Minhas músicas/, '');
+    expect(await screen.findByRole('button', { name: /^Spotify/ })).toBeVisible();
+    expect(commands).toEqual([
+      { type: 'renameApplication', executable: 'spotify.exe', name: 'Minhas músicas' },
+      { type: 'renameApplication', executable: 'spotify.exe', name: null },
+    ]);
+  });
+
   it('mostra no canal padrão os que não têm rota', async () => {
     await openMixer();
     const list = screen.getByRole('region', { name: 'Programas em Auxiliar' });

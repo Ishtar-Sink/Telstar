@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Level, MixLevels};
+use crate::{built_in_presets, Equalizer, EqualizerPreset, Level, MixLevels};
 
 /// Alvo reservado: o controle geral de cada mixagem.
 pub const MASTER: &str = "master";
@@ -39,6 +39,11 @@ pub struct Channel {
     pub color: String,
     pub kind: ChannelKind,
     pub levels: MixLevels,
+    /// Segura o volume das duas mixagens; o mudo continua livre.
+    #[serde(default)]
+    pub locked: bool,
+    #[serde(default)]
+    pub equalizer: Equalizer,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -174,6 +179,10 @@ pub struct MixerState {
     pub default_channel: ChannelId,
     /// Nome do executável em minúsculas (`discord.exe`) para o canal dele.
     pub routes: BTreeMap<String, ChannelId>,
+    /// Nomes dados pelo usuário aos programas, com a mesma chave de `routes`.
+    pub application_names: BTreeMap<String, String>,
+    /// Só os ajustes salvos pelo usuário; os prontos vêm de [`built_in_presets`].
+    pub equalizer_presets: Vec<EqualizerPreset>,
     pub devices: Devices,
     /// Volume geral de cada saída já usada para ouvir, menos a atual, que está em `master`.
     pub monitor_volumes: BTreeMap<DeviceId, f32>,
@@ -196,6 +205,8 @@ impl Default for MixerState {
             color: color.into(),
             kind: ChannelKind::Application,
             levels: MixLevels::uniform(0.7),
+            locked: false,
+            equalizer: Equalizer::default(),
         };
         let mut microphone_levels = MixLevels::uniform(1.0);
         // Ouvir o próprio microfone é opcional, e não a surpresa da primeira abertura.
@@ -217,10 +228,14 @@ impl Default for MixerState {
                     color: "#f59e0b".into(),
                     kind: ChannelKind::Microphone,
                     levels: microphone_levels,
+                    locked: false,
+                    equalizer: Equalizer::default(),
                 },
             ],
             default_channel: "aux".into(),
             routes: BTreeMap::from([(SYSTEM_SOUNDS.into(), SYSTEM_CHANNEL.into())]),
+            application_names: BTreeMap::new(),
+            equalizer_presets: Vec::new(),
             devices: Devices::default(),
             monitor_volumes: BTreeMap::new(),
             microphone: MicrophoneProcessing::default(),
@@ -249,6 +264,12 @@ impl MixerState {
 
     pub fn channel(&self, id: &str) -> Option<&Channel> {
         self.channels.iter().find(|channel| channel.id == id)
+    }
+
+    /// Procura entre os ajustes prontos e os do usuário.
+    pub fn equalizer_preset(&self, id: &str) -> Option<EqualizerPreset> {
+        let own = self.equalizer_presets.iter().cloned();
+        built_in_presets().into_iter().chain(own).find(|preset| preset.id == id)
     }
 
     pub fn microphone_channel(&self) -> Option<&Channel> {

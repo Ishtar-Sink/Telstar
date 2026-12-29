@@ -3,6 +3,7 @@ import { Switch } from '@ishtar-sink/vega';
 import type { Channel, MicrophoneProcessing } from '../../shared/contract';
 import { ChannelMenu } from '../channels/channel-menu';
 import { useMicrophoneProcessing } from '../settings/use-microphone-processing';
+import { EqualizerButton } from '../equalizer/equalizer-button';
 import { Strip } from './strip';
 
 interface MicrophoneStripProps {
@@ -20,7 +21,9 @@ export function MicrophoneStrip({ channel, channels, processing }: MicrophoneStr
       name={channel.name}
       color={channel.color}
       levels={channel.levels}
+      locked={channel.locked}
       menu={<ChannelMenu channel={channel} channels={channels} isDefault={false} />}
+      equalizer={<EqualizerButton channel={channel} />}
     >
       <Switch
         label="Tirar ruído"

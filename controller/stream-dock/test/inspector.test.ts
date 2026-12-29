@@ -14,6 +14,11 @@ const OPTIONS: OptionsMessage = {
     { id: "game", name: "Jogo <b>", isMicrophone: false },
     { id: "mic", name: "Microfone", isMicrophone: true },
   ],
+  channels: [{ id: "game", name: "Jogo" }],
+  presets: [
+    { id: "flat", name: "Plano" },
+    { id: "footsteps", name: "Passos" },
+  ],
   outputs: [{ id: "phones", name: "Fone" }],
   inputs: [{ id: "usb-mic", name: "Microfone USB" }],
 };
@@ -92,4 +97,21 @@ it("lista os microfones na ação de trocar o microfone", () => {
   form.showSettings({ device: "usb-mic" });
   form.showOptions(OPTIONS);
   expect([...field("device").options].map(({ value }) => value)).toEqual(["", "usb-mic"]);
+});
+
+it("marca vários ajustes do equalizador e mantém o que não está na lista", () => {
+  const { document, form, field, change, saved } = open("equalizer");
+  form.showSettings({ target: "game", presets: ["apagado"] });
+  form.showOptions(OPTIONS);
+  const boxes = () => [...document.querySelectorAll<HTMLInputElement>("[data-choices] input")];
+  expect(field("preset").closest("label")!.hidden).toBe(false);
+  change("mode", "cycle");
+  expect(field("preset").closest("label")!.hidden).toBe(true);
+  expect(boxes().map(({ value, checked }) => [value, checked])).toEqual([
+    ["flat", false],
+    ["footsteps", false],
+    ["apagado", true],
+  ]);
+  for (const index of [1, 0, 2]) boxes()[index]!.click();
+  expect(saved.at(-1)).toEqual({ target: "game", mode: "cycle", presets: ["flat", "footsteps"] });
 });

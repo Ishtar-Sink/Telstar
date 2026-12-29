@@ -3,12 +3,14 @@ import { SYSTEM_SOUNDS, type AudioApplication, type MixerState } from '../../sha
 export interface ChannelApplication extends AudioApplication {
   /** Tem canal escolhido pelo usuário, em vez de seguir o padrão. */
   hasOwnRoute: boolean;
+  /** Nome que o programa informa, sem o apelido dado pelo usuário. */
+  originalName: string;
 }
 
 /** Programas de cada canal. Os que têm rota e estão fechados aparecem como inativos. */
 export function groupApplications(
   applications: AudioApplication[],
-  { routes, defaultChannel, channels }: MixerState,
+  { routes, applicationNames, defaultChannel, channels }: MixerState,
 ): Map<string, ChannelApplication[]> {
   const groups = new Map<string, ChannelApplication[]>(channels.map(({ id }) => [id, []]));
   const running = new Set(applications.map(({ executable }) => executable));
@@ -17,10 +19,12 @@ export function groupApplications(
     .map((executable) => ({ executable, displayName: nameFromExecutable(executable), active: false }));
 
   for (const application of [...applications, ...closed]) {
-    const route = routes[application.executable];
+    const { executable, displayName: originalName } = application;
+    const route = routes[executable];
+    const displayName = applicationNames[executable] ?? originalName;
     groups
       .get(route ?? defaultChannel)
-      ?.push({ ...application, hasOwnRoute: route !== undefined });
+      ?.push({ ...application, displayName, originalName, hasOwnRoute: route !== undefined });
   }
   for (const group of groups.values()) {
     group.sort(

@@ -14,6 +14,7 @@ import {
   createDemoState,
   DEMO_APPLICATIONS,
   DEMO_DEVICES,
+  DEMO_PRESETS,
   DEVICE_ROLES,
   NO_DEVICES,
 } from './demo-data';
@@ -50,6 +51,7 @@ export function createDemoBackend({
     getApplications: async () => DEMO_APPLICATIONS,
     getStatus: async () => demoStatus(state, scenario),
     getMeters: async () => demoMeters(state, performance.now() / 1000),
+    getEqualizerPresets: async () => DEMO_PRESETS,
     async execute(command) {
       await latency();
       state = applyCommand(state, command);

@@ -9,6 +9,8 @@ Mixer de som para Windows com duas mixagens independentes: a que você ouve (`mo
 3. Cada saída soma os canais com o ganho da mixagem dela: `monitor` vai para as caixas e `stream` para o cabo que o OBS captura.
 4. O microfone físico passa pela redução de ruído e pelo gate e sai também num cabo próprio (`virtualMicrophone`), que o Discord e os jogos usam.
 
+Cada programa passa pelo equalizador do canal dele antes dos ganhos, então o ajuste vale nas duas mixagens.
+
 Um controle nunca move outro. O geral só multiplica o resultado: `ganho = canal³ × geral³`.
 
 ## Partes
@@ -33,6 +35,7 @@ As dependências apontam para `core`. Toda mudança de estado é um `Command`, v
 | `GET /v1/health` | `{"audible": bool}`: verdadeiro só com `sink` e `monitor` funcionando |
 | `GET /v1/state` | O `MixerState` inteiro |
 | `GET /v1/devices` | `AudioDevice[]` |
+| `GET /v1/equalizer-presets` | Os ajustes que vêm com o app, `EqualizerPreset[]`. Os do usuário estão em `MixerState::equalizer_presets` |
 | `POST /v1/commands` | Recebe um `Command`; responde com o `MixerState` novo. Erro de regra: 422 com `{"error": "..."}` |
 | `GET /v1/events` | Server-Sent Events: evento `state` com o `MixerState`, um na conexão e um a cada mudança |
 
@@ -42,17 +45,30 @@ Exemplos de comando:
 {"type":"adjustVolume","target":"media","mix":"monitor","delta":0.02}
 {"type":"toggleMuted","target":"mic","mix":"both"}
 {"type":"setDevice","role":"monitor","device":"{0.0.0.00000000}.{...}"}
+{"type":"applyEqualizerPreset","channel":"game","preset":"footsteps"}
+{"type":"cycleEqualizerPreset","channel":"game","presets":["footsteps","immersive"]}
 ```
 
 Mudanças de nível vindas da API mostram a sobreposição; as feitas na própria interface, não.
 
 ## Interface e Tauri
 
-Comandos (`invoke`): `get_state`, `get_devices`, `get_applications`, `get_status`, `get_meters` e `execute` (com `{command}`; devolve o estado novo).
+Comandos (`invoke`): `get_state`, `get_devices`, `get_applications`, `get_status`, `get_meters`, `get_equalizer_presets` e `execute` (com `{command}`; devolve o estado novo).
 
 Eventos: `mixer://state` (`MixerState`), `mixer://level-feedback` (`LevelFeedback`).
 
 Janelas: `main`; `overlay-volume` e `overlay-microphone`, transparentes, sempre no topo e que não recebem clique. As três carregam o mesmo pacote e escolhem a tela pelo rótulo da janela. O Rust posiciona, mostra e esconde a janela do microfone conforme o estado e mostra a de volume a cada `level-feedback`; a página desenha o conteúdo e, na de volume, faz o esmaecer depois de 1,5 s e pede `hide_volume_overlay` ao final.
+
+## Canal bloqueado
+
+Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados com 422. O mudo e o geral continuam agindo sobre ele. O bloqueio muda por `setChannelLocked`.
+
+## Equalizador
+
+- Dez faixas por canal, de 32 Hz a 16 kHz, com até 12 dB para cima ou para baixo. As regras ficam em `crates/core/src/equalizer.rs` e o filtro em `crates/engine/src/dsp/equalizer.rs`.
+- O canal guarda as faixas e o ajuste de origem. Mexer numa faixa à mão deixa o ajuste vazio (`preset: null`).
+- O som inteiro baixa o tanto da faixa mais reforçada, para o reforço não distorcer. Por isso um ajuste forte soa um pouco mais baixo.
+- A troca de ajuste é gradual, para não estalar. Com tudo em zero, o som passa intocado.
 
 ## Trocar de caixa ou fone
 

@@ -9,7 +9,9 @@ use std::{
     },
 };
 
-use telstar_core::{Channel, DeviceId, DeviceRole, Devices, LevelPeak, Meters, Mix, MixerState};
+use telstar_core::{
+    Bands, Channel, DeviceId, DeviceRole, Devices, LevelPeak, Meters, Mix, MixerState, BAND_COUNT,
+};
 
 use crate::atomic::{AtomicF32, PeakMeter};
 
@@ -71,6 +73,7 @@ impl SourceKind {
 #[derive(Debug, Default)]
 pub struct SourceControl {
     gains: [AtomicF32; 3],
+    equalizer: [AtomicF32; BAND_COUNT],
     peaks: [PeakMeter; 3],
     capture_gaps: AtomicU32,
 }
@@ -82,6 +85,15 @@ impl SourceControl {
 
     pub fn set_gain(&self, output: Output, gain: f32) {
         self.gains[output as usize].store(gain);
+    }
+
+    /// Ganho de cada faixa do equalizador, em dB.
+    pub fn equalizer(&self) -> Bands {
+        std::array::from_fn(|band| self.equalizer[band].load())
+    }
+
+    fn set_equalizer(&self, bands: &Bands) {
+        self.equalizer.iter().zip(bands).for_each(|(slot, gain)| slot.store(*gain));
     }
 
     /// O Windows avisou que perdeu som desta fonte antes de entregá-lo.
@@ -108,6 +120,9 @@ struct Table {
 
 impl Table {
     fn update_gains(&self, kind: &SourceKind, control: &SourceControl) {
+        if let Some(channel) = kind.channel(&self.state) {
+            control.set_equalizer(&channel.equalizer.bands);
+        }
         let is_switching = self.playing_monitor != self.state.devices.monitor;
         for output in Output::ALL {
             let mut gain = kind.gain(&self.state, output);
@@ -243,6 +258,22 @@ mod tests {
         set_volume(&mut state, MASTER, 0.9);
         routing.apply(&state);
         assert!(control.gain(Output::Monitor) > quiet, "voltar antes da troca não trava o volume");
+    }
+
+    #[test]
+    fn a_source_uses_the_equalizer_of_its_channel() {
+        let routing = Routing::default();
+        let control = routing.add_source(application("game.exe"));
+        let mut state = MixerState::default();
+        let (channel, bands) = ("aux".into(), [3.0; BAND_COUNT]);
+        state.apply(Command::SetEqualizerBands { channel, bands }).unwrap();
+        routing.apply(&state);
+        assert_eq!(control.equalizer(), bands);
+
+        let (executable, channel) = ("game.exe".into(), Some("game".into()));
+        state.apply(Command::RouteApplication { executable, channel }).unwrap();
+        routing.apply(&state);
+        assert_eq!(control.equalizer(), [0.0; BAND_COUNT]);
     }
 
     #[test]

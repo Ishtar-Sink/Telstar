@@ -28,7 +28,8 @@ export const setVolume: ControllerAction = {
 
   press(settings: RawSettings, { state }: MixerSnapshot): Command | undefined {
     const target = resolveLevelTarget(settings, DEFAULTS, state);
+    if (!target || target.isLocked) return undefined;
     const volume = readVolume(settings) / 100;
-    return target && { type: "setVolume", target: target.id, mix: target.mix, volume };
+    return { type: "setVolume", target: target.id, mix: target.mix, volume };
   },
 };

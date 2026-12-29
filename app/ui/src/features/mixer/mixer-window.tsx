@@ -5,6 +5,7 @@ import type { MixerBackend } from '../../shared/backend';
 import { MixerActionsContext } from '../../shared/backend-context';
 import { ChannelDialog } from '../channels/channel-dialog';
 import { suggestColor } from '../channels/new-channel-color';
+import { EqualizerPresetsContext } from '../equalizer/presets';
 import { MeterProvider } from '../meters/meter-context';
 import { SettingsDialog, type SettingsSection } from '../settings/settings-dialog';
 import { FailureBanner } from '../setup/failure-banner';
@@ -17,7 +18,8 @@ import { TopBar } from './top-bar';
 import { useMixer } from './use-mixer';
 
 export function MixerWindow({ backend }: { backend: MixerBackend }) {
-  const { state, devices, applications, status, error, actions, refreshDevices } = useMixer(backend);
+  const { state, devices, applications, presets, status, error, actions, refreshDevices } =
+    useMixer(backend);
   const theme = useTheme();
   const [section, setSection] = useState<SettingsSection>('devices');
   const [openDialog, setOpenDialog] = useState<'settings' | 'new-channel' | null>(null);
@@ -50,7 +52,9 @@ export function MixerWindow({ backend }: { backend: MixerBackend }) {
                 <SetupBanner progress={setup} onOpenDevices={openDevices} />
               ) : null}
             </div>
-            <MixerBoard state={state} applications={applications} />
+            <EqualizerPresetsContext value={presets}>
+              <MixerBoard state={state} applications={applications} />
+            </EqualizerPresetsContext>
           </main>
         </div>
         {openDialog === 'settings' ? (

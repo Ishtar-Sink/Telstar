@@ -14,6 +14,8 @@ export interface LevelTarget {
   label: string;
   levels: MixLevels;
   isMicrophone: boolean;
+  /** O app recusa mudar o volume; o mudo continua valendo. */
+  isLocked: boolean;
   mix: MixSelection;
   /** Mixagem cujo volume e mudo a tecla mostra. */
   shownMix: MixSelection;
@@ -41,6 +43,7 @@ export function resolveLevelTarget(
     label: channel?.name ?? MASTER_LABEL,
     levels: channel?.levels ?? state.master,
     isMicrophone,
+    isLocked: channel?.locked ?? false,
     mix,
     shownMix: isMicrophone && mix === "both" ? "stream" : mix,
   };

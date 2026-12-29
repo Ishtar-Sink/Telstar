@@ -2,13 +2,14 @@ import {
   MASTER,
   type Channel,
   type Command,
+  type Equalizer,
   type Level,
   type MixLevels,
   type MixSelection,
   type MixerState,
 } from '../shared/contract';
 import { clamp } from '../shared/format';
-import { levels } from './demo-data';
+import { DEMO_PRESETS, flatEqualizer, levels } from './demo-data';
 
 type CommandOf<T extends Command['type']> = Extract<Command, { type: T }>;
 
@@ -16,11 +17,13 @@ type CommandOf<T extends Command['type']> = Extract<Command, { type: T }>;
 export function applyCommand(state: MixerState, command: Command): MixerState {
   switch (command.type) {
     case 'setVolume':
+      requireUnlocked(state, command.target);
       return changeLevels(state, command, (level) => ({
         ...level,
         volume: clamp(command.volume, 0, 1),
       }));
     case 'adjustVolume':
+      requireUnlocked(state, command.target);
       return changeLevels(state, command, (level) => ({
         ...level,
         volume: clamp(level.volume + command.delta, 0, 1),
@@ -42,6 +45,23 @@ export function applyCommand(state: MixerState, command: Command): MixerState {
       return { ...state, defaultChannel: command.id };
     case 'routeApplication':
       return routeApplication(state, command);
+    case 'setChannelLocked':
+      return updateById(state, command.id, { locked: command.locked });
+    case 'renameApplication':
+      return renameApplication(state, command);
+    case 'setEqualizerBands':
+      return setEqualizer(state, command.channel, { preset: null, bands: command.bands });
+    case 'applyEqualizerPreset':
+      return applyPreset(state, command.channel, command.preset);
+    case 'cycleEqualizerPreset': {
+      const current = findChannel(state, command.channel).equalizer.preset ?? '';
+      const next = (command.presets.indexOf(current) + 1) % command.presets.length;
+      return applyPreset(state, command.channel, command.presets[next] ?? '');
+    }
+    case 'saveEqualizerPreset':
+      return savePreset(state, command);
+    case 'removeEqualizerPreset':
+      return removePreset(state, command.preset);
     case 'setDevice':
       return { ...state, devices: { ...state.devices, [command.role]: command.device } };
     case 'setMicrophoneProcessing':
@@ -91,9 +111,70 @@ function toggleMuted(state: MixerState, { target, mix }: CommandOf<'toggleMuted'
   return changeLevels(state, { target, mix }, (level) => ({ ...level, muted }));
 }
 
+function requireUnlocked(state: MixerState, target: string): void {
+  const channel = state.channels.find(({ id }) => id === target);
+  if (channel?.locked) throw new Error(`o volume do canal ${channel.name} está bloqueado`);
+}
+
+function updateById(state: MixerState, id: string, change: Partial<Channel>): MixerState {
+  findChannel(state, id);
+  return {
+    ...state,
+    channels: state.channels.map((channel) =>
+      channel.id === id ? { ...channel, ...change } : channel,
+    ),
+  };
+}
+
+function renameApplication(
+  state: MixerState,
+  { executable, name }: CommandOf<'renameApplication'>,
+): MixerState {
+  const { [executable.toLowerCase()]: _, ...applicationNames } = state.applicationNames;
+  if (name !== null) applicationNames[executable.toLowerCase()] = requireName(name);
+  return { ...state, applicationNames };
+}
+
+function setEqualizer(state: MixerState, id: string, equalizer: Equalizer): MixerState {
+  return updateById(state, id, { equalizer });
+}
+
+function applyPreset(state: MixerState, channel: string, id: string): MixerState {
+  const preset = [...DEMO_PRESETS, ...state.equalizerPresets].find((it) => it.id === id);
+  if (!preset) throw new Error(`ajuste de equalizador desconhecido: ${id}`);
+  return setEqualizer(state, channel, { preset: id, bands: preset.bands });
+}
+
+function savePreset(
+  state: MixerState,
+  { channel, name }: CommandOf<'saveEqualizerPreset'>,
+): MixerState {
+  const { bands } = findChannel(state, channel).equalizer;
+  const saved = requireName(name);
+  const own = state.equalizerPresets;
+  let number = 1;
+  while (own.some((preset) => preset.id === `preset-${number}`)) number += 1;
+  const id = own.find((preset) => preset.name === saved)?.id ?? `preset-${number}`;
+  const others = own.filter((preset) => preset.id !== id);
+  const equalizerPresets = [...others, { id, name: saved, group: 'custom' as const, bands }];
+  return applyPreset({ ...state, equalizerPresets }, channel, id);
+}
+
+function removePreset(state: MixerState, id: string): MixerState {
+  return {
+    ...state,
+    equalizerPresets: state.equalizerPresets.filter((preset) => preset.id !== id),
+    channels: state.channels.map((channel) =>
+      channel.equalizer.preset === id
+        ? { ...channel, equalizer: { ...channel.equalizer, preset: null } }
+        : channel,
+    ),
+  };
+}
+
 function requireName(name: string): string {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('nome de canal vazio');
+  if (!trimmed) throw new Error('nome vazio');
   return trimmed;
 }
 
@@ -106,6 +187,8 @@ function addChannel(state: MixerState, { name, color }: CommandOf<'addChannel'>)
     color,
     kind: 'application',
     levels: levels(0.7, 0.7),
+    locked: false,
+    equalizer: flatEqualizer(),
   };
   return { ...state, channels: [...state.channels, channel] };
 }

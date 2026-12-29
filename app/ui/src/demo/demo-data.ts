@@ -4,6 +4,7 @@ import type {
   Channel,
   Devices,
   DeviceRole,
+  EqualizerPreset,
   MixLevels,
   MixerState,
 } from '../shared/contract';
@@ -27,6 +28,17 @@ export const DEMO_APPLICATIONS: AudioApplication[] = [
   { executable: 'pathofexile.exe', displayName: 'Path of Exile 2', active: true },
   { executable: 'steam.exe', displayName: 'Steam', active: false },
 ];
+
+/** Amostra dos ajustes de `crates/core/src/equalizer.rs`. */
+export const DEMO_PRESETS: EqualizerPreset[] = [
+  { id: 'flat', name: 'Plano', group: 'general', bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  { id: 'footsteps', name: 'Passos', group: 'game', bands: [-6, -5, -3, -1, 0, 1, 4, 5, 3, 0] },
+  { id: 'bass', name: 'Mais graves', group: 'music', bands: [6, 5, 3, 1, 0, 0, 0, 0, 0, 0] },
+  { id: 'clear-voice', name: 'Voz clara', group: 'voice', bands: [-12, -8, -3, -2, 0, 1, 3, 4, 2, 0] },
+];
+
+/** Equalizador de um canal que ainda não foi mexido. */
+export const flatEqualizer = () => ({ preset: 'flat', bands: [...DEMO_PRESETS[0]!.bands] });
 
 const CONFIGURED_DEVICES: Devices = {
   sink: 'cable-in',
@@ -60,6 +72,8 @@ export function createDemoState(): MixerState {
     color,
     kind: 'application',
     levels: mix,
+    locked: false,
+    equalizer: flatEqualizer(),
   });
   const media = levels(0.45, 0.4);
   media.stream.muted = true;
@@ -73,7 +87,15 @@ export function createDemoState(): MixerState {
       application('chat', 'Chat', '#38bdf8', levels(0.7, 0.55)),
       application('media', 'Mídia', '#ec4899', media),
       application('aux', 'Auxiliar', '#8b5cf6', levels(0.6, 0.7)),
-      { id: 'mic', name: 'Microfone', color: '#f59e0b', kind: 'microphone', levels: microphone },
+      {
+        id: 'mic',
+        name: 'Microfone',
+        color: '#f59e0b',
+        kind: 'microphone',
+        levels: microphone,
+        locked: false,
+        equalizer: flatEqualizer(),
+      },
     ],
     defaultChannel: 'aux',
     routes: {
@@ -82,6 +104,8 @@ export function createDemoState(): MixerState {
       'zen.exe': 'media',
       'pathofexile.exe': 'game',
     },
+    applicationNames: {},
+    equalizerPresets: [],
     devices: { ...CONFIGURED_DEVICES },
     microphone: { noiseSuppression: true, gateEnabled: false, gateThresholdDb: -45 },
     overlay: {

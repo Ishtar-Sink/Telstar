@@ -56,7 +56,9 @@ export class CommandQueue {
 }
 
 function targetKey(command: Command): string {
-  return command.type === "setDevice" ? `device:${command.role}` : `level:${command.target}`;
+  if (command.type === "setDevice") return `device:${command.role}`;
+  if ("channel" in command) return `equalizer:${command.channel}`;
+  return `level:${command.target}`;
 }
 
 function findMergeable(entries: Entry[], command: Command): Entry | undefined {

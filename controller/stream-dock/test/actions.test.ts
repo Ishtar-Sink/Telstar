@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findAction } from "../src/actions";
+import { equalizer } from "../src/actions/equalizer";
 import { knobVolume } from "../src/actions/knob-volume";
 import { inputDevice } from "../src/actions/input-device";
 import { mute } from "../src/actions/mute";
@@ -120,6 +121,14 @@ describe("definir volume", () => {
   });
 });
 
+it("no canal bloqueado, o volume não muda e o mudo continua", () => {
+  const locked = createSnapshot(({ channels }) => (channels[0]!.locked = true));
+  const settings = { target: "game" };
+  expect(knobVolume.rotate!(settings, locked, 3)).toBeUndefined();
+  expect(setVolume.press(settings, locked)).toBeUndefined();
+  expect(knobVolume.press(settings, locked)).toMatchObject({ type: "toggleMuted" });
+});
+
 describe("trocar a saída", () => {
   const cycle = { mode: "cycle", device: "phones", alternateDevice: "speakers" };
 
@@ -164,6 +173,49 @@ describe("trocar o microfone", () => {
     expect(inputDevice.press(fixed, mixer)).toMatchObject({ device: "headset-mic" });
     expect(inputDevice.render(fixed, mixer)).toEqual({ title: "CORSAIR\nVIRTUOSO", state: 0 });
     expect(inputDevice.press({}, mixer)).toBeUndefined();
+  });
+});
+
+describe("trocar o equalizador", () => {
+  const cycle = { target: "game", mode: "cycle", presets: ["footsteps", "preset-1"] };
+
+  it("no modo fixo mostra o ajuste da tecla e acende quando ele está em uso", () => {
+    const fixed = { target: "game", preset: "footsteps", presets: ["flat"] };
+    expect(equalizer.render(fixed, mixer)).toEqual({ title: "Jogo\nPassos", state: 0 });
+    expect(equalizer.render({ ...fixed, preset: "flat" }, mixer).state).toBe(1);
+    expect(equalizer.press(fixed, mixer)).toEqual({
+      type: "applyEqualizerPreset",
+      channel: "game",
+      preset: "footsteps",
+    });
+  });
+
+  it("alterna entre os marcados e mostra o que está valendo", () => {
+    const { mode: _, ...command } = cycle;
+    expect(equalizer.press(cycle, mixer)).toEqual({
+      type: "cycleEqualizerPreset",
+      channel: command.target,
+      presets: command.presets,
+    });
+    expect(equalizer.render(cycle, mixer)).toEqual({ title: "Jogo\nPlano", state: 0 });
+    const own = createSnapshot(({ channels }) => (channels[0]!.equalizer = { preset: "preset-1" }));
+    expect(equalizer.render(cycle, own)).toEqual({ title: "Jogo\nMeu som", state: 1 });
+    expect(equalizer.render({ ...cycle, target: "mic" }, mixer).title).toBe("Microfone\nPersonali…");
+  });
+
+  it("orienta quando falta algo e não manda comando", () => {
+    const old = createSnapshot(({ channels }) => delete channels[0]!.equalizer);
+    const cases = [
+      [{}, mixer, "Escolha\no canal"],
+      [{ target: "sumiu" }, mixer, "Canal\nremovido"],
+      [{ target: "game" }, mixer, "Escolha\no ajuste"],
+      [{ target: "game", mode: "cycle", presets: "x" }, mixer, "Escolha\no ajuste"],
+      [cycle, old, "Atualize\no app"],
+    ] as const;
+    for (const [settings, snapshot, title] of cases) {
+      expect(equalizer.render(settings, snapshot).title).toBe(title);
+      expect(equalizer.press(settings, snapshot)).toBeUndefined();
+    }
   });
 });
 

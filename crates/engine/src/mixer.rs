@@ -8,6 +8,7 @@ use crate::{
     atomic::PeakMeter,
     dsp::{
         cue::{CuePlayer, CueTrigger},
+        equalizer::EqualizerFilter,
         fade_in::FadeIn,
         limiter::Limiter,
         smoothed_gain::SmoothedGain,
@@ -24,13 +25,14 @@ const MAX_BLOCK: usize = milliseconds(100);
 pub struct MixerInput {
     reader: LinkReader,
     control: Arc<SourceControl>,
+    equalizer: EqualizerFilter,
     gain: SmoothedGain,
 }
 
 impl MixerInput {
     pub fn new(reader: LinkReader, control: Arc<SourceControl>, output: Output) -> Self {
         let gain = SmoothedGain::new(control.gain(output));
-        Self { reader, control, gain }
+        Self { reader, control, equalizer: EqualizerFilter::default(), gain }
     }
 }
 
@@ -173,6 +175,7 @@ fn mix_input(
     now: Instant,
 ) -> f32 {
     input.reader.read(scratch, now);
+    input.equalizer.process(scratch, &input.control.equalizer());
     input.gain.set_target(input.control.gain(output));
     let mut peak = 0f32;
     for (sum, frame) in mix.iter_mut().zip(scratch) {

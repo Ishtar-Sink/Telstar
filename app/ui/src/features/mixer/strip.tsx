@@ -11,7 +11,10 @@ interface StripProps extends Omit<ComponentPropsWithRef<'section'>, 'color'> {
   /** Sem cor, a faixa usa a da marca. */
   color?: string;
   levels: MixLevels;
+  /** Volume bloqueado pelo usuário. */
+  locked?: boolean;
   menu?: ReactNode;
+  equalizer?: ReactNode;
   /** Destaque de quem pode receber o programa arrastado. */
   isDropTarget?: boolean;
   /** Rodapé da faixa. */
@@ -24,7 +27,9 @@ export function Strip({
   name,
   color,
   levels,
+  locked = false,
   menu,
+  equalizer,
   isDropTarget = false,
   children,
   ...rest
@@ -46,9 +51,17 @@ export function Strip({
       </header>
       <div className={styles.mixes}>
         {MIXES.map((mix) => (
-          <MixColumn key={mix} target={target} name={name} mix={mix} level={levels[mix]} />
+          <MixColumn
+            key={mix}
+            target={target}
+            name={name}
+            mix={mix}
+            level={levels[mix]}
+            locked={locked}
+          />
         ))}
       </div>
+      <div className={styles.equalizer}>{equalizer}</div>
       <div className={styles.footer}>{children}</div>
     </section>
   );

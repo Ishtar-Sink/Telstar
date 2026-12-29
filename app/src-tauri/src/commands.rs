@@ -2,7 +2,10 @@ use std::sync::Arc;
 
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, State};
-use telstar_core::{AudioApplication, AudioDevice, Command, EngineStatus, Meters, MixerState};
+use telstar_core::{
+    built_in_presets, AudioApplication, AudioDevice, Command, EngineStatus, EqualizerPreset,
+    Meters, MixerState,
+};
 use telstar_service::{CommandOrigin, MixerService};
 
 use crate::overlay;
@@ -16,6 +19,7 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         get_applications,
         get_status,
         get_meters,
+        get_equalizer_presets,
         execute,
         hide_volume_overlay
     ]
@@ -45,6 +49,11 @@ fn get_status(service: Service) -> EngineStatus {
 #[tauri::command]
 fn get_meters(service: Service) -> Meters {
     service.engine().meters()
+}
+
+#[tauri::command]
+fn get_equalizer_presets() -> Vec<EqualizerPreset> {
+    built_in_presets()
 }
 
 #[tauri::command]

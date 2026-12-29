@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::{
-    Behavior, Channel, ChannelId, ChannelKind, DeviceId, DeviceRole, Level, MicrophoneProcessing,
-    Mix, MixLevels, MixerState, OverlaySettings, MASTER,
+    Bands, Behavior, Channel, ChannelId, ChannelKind, DeviceId, DeviceRole, Equalizer,
+    EqualizerPreset, Level, MicrophoneProcessing, Mix, MixLevels, MixerState, OverlaySettings,
+    PresetGroup, PresetId, MASTER, MAX_BAND_DB,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,10 +70,42 @@ pub enum Command {
     SetDefaultChannel {
         id: ChannelId,
     },
+    /// Com o canal bloqueado, os comandos de volume dele são recusados.
+    SetChannelLocked {
+        id: ChannelId,
+        locked: bool,
+    },
     /// Sem `channel`, o programa volta para o canal padrão.
     RouteApplication {
         executable: String,
         channel: Option<ChannelId>,
+    },
+    /// Sem `name`, o programa volta ao nome original.
+    RenameApplication {
+        executable: String,
+        name: Option<String>,
+    },
+    /// Ajuste à mão: o canal deixa de seguir um ajuste salvo.
+    SetEqualizerBands {
+        channel: ChannelId,
+        bands: Bands,
+    },
+    ApplyEqualizerPreset {
+        channel: ChannelId,
+        preset: PresetId,
+    },
+    /// Passa para o ajuste seguinte da lista. Os que não existem mais são pulados.
+    CycleEqualizerPreset {
+        channel: ChannelId,
+        presets: Vec<PresetId>,
+    },
+    /// Guarda o equalizador atual do canal. Um ajuste do usuário com o mesmo nome é substituído.
+    SaveEqualizerPreset {
+        channel: ChannelId,
+        name: String,
+    },
+    RemoveEqualizerPreset {
+        preset: PresetId,
     },
     SetDevice {
         role: DeviceRole,
@@ -109,7 +142,11 @@ pub enum CommandError {
     NotAnApplicationChannel(String),
     #[error("o canal {0} não pode ser removido")]
     ProtectedChannel(String),
-    #[error("nome de canal vazio")]
+    #[error("o volume do canal {0} está bloqueado")]
+    LockedChannel(String),
+    #[error("ajuste de equalizador desconhecido: {0}")]
+    UnknownPreset(String),
+    #[error("nome vazio")]
     EmptyName,
     #[error("cor inválida: {0}")]
     InvalidColor(String),
@@ -121,6 +158,7 @@ const MASTER_LABEL: &str = "Geral";
 const MASTER_COLOR: &str = "#a78bfa";
 const NEW_CHANNEL_VOLUME: f32 = 0.7;
 const SLIDER_RANGE: RangeInclusive<f32> = 0.0..=1.0;
+const BAND_RANGE_DB: RangeInclusive<f32> = -MAX_BAND_DB..=MAX_BAND_DB;
 const GATE_RANGE_DB: RangeInclusive<f32> = -90.0..=0.0;
 
 impl MixerState {
@@ -128,11 +166,14 @@ impl MixerState {
     pub fn apply(&mut self, command: Command) -> Result<Option<LevelFeedback>, CommandError> {
         match command {
             Command::SetVolume { target, mix, volume } => {
+                self.require_unlocked(&target)?;
                 self.change_levels(&target, mix, |level| level.set_volume(volume)).map(Some)
             }
-            Command::AdjustVolume { target, mix, delta } => self
-                .change_levels(&target, mix, |level| level.set_volume(level.volume() + delta))
-                .map(Some),
+            Command::AdjustVolume { target, mix, delta } => {
+                self.require_unlocked(&target)?;
+                self.change_levels(&target, mix, |level| level.set_volume(level.volume() + delta))
+                    .map(Some)
+            }
             Command::SetMuted { target, mix, muted } => {
                 self.change_levels(&target, mix, |level| level.muted = muted).map(Some)
             }
@@ -158,6 +199,21 @@ impl MixerState {
                 self.require_application_channel(&id)?;
                 self.default_channel = id;
             }
+            Command::SetChannelLocked { id, locked } => {
+                let position = self.position(&id)?;
+                self.channels[position].locked = locked;
+            }
+            Command::RenameApplication { executable, name } => {
+                let executable = executable.to_lowercase();
+                match name {
+                    Some(name) => {
+                        self.application_names.insert(executable, valid_name(&name)?);
+                    }
+                    None => {
+                        self.application_names.remove(&executable);
+                    }
+                }
+            }
             Command::RouteApplication { executable, channel } => {
                 let executable = executable.to_lowercase();
                 match channel {
@@ -170,6 +226,24 @@ impl MixerState {
                     }
                 }
             }
+            Command::SetEqualizerBands { channel, mut bands } => {
+                let position = self.position(&channel)?;
+                for band in &mut bands {
+                    *band = within(*band, BAND_RANGE_DB)?;
+                }
+                self.channels[position].equalizer = Equalizer { preset: None, bands };
+            }
+            Command::ApplyEqualizerPreset { channel, preset } => {
+                self.apply_equalizer_preset(&channel, &preset)?;
+            }
+            Command::CycleEqualizerPreset { channel, presets } => {
+                let next = self.next_equalizer_preset(&channel, &presets)?;
+                self.apply_equalizer_preset(&channel, &next)?;
+            }
+            Command::SaveEqualizerPreset { channel, name } => {
+                self.save_equalizer_preset(&channel, &name)?;
+            }
+            Command::RemoveEqualizerPreset { preset } => self.remove_equalizer_preset(&preset)?,
             Command::SetDevice { role: DeviceRole::Monitor, device } => self.set_monitor(device),
             Command::SetDevice { role, device } => self.devices.set(role, device),
             Command::SetMicrophoneProcessing { mut settings } => {
@@ -253,6 +327,15 @@ impl MixerState {
             .ok_or_else(|| CommandError::UnknownChannel(id.into()))
     }
 
+    fn require_unlocked(&self, target: &str) -> Result<(), CommandError> {
+        match self.channel(target) {
+            Some(channel) if channel.locked => {
+                Err(CommandError::LockedChannel(channel.name.clone()))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn require_application_channel(&self, id: &str) -> Result<(), CommandError> {
         match self.channels[self.position(id)?].kind {
             ChannelKind::Application => Ok(()),
@@ -267,6 +350,8 @@ impl MixerState {
             color: valid_color(color)?,
             kind: ChannelKind::Application,
             levels: MixLevels::uniform(NEW_CHANNEL_VOLUME),
+            locked: false,
+            equalizer: Equalizer::default(),
         };
         self.channels.push(channel);
         Ok(())
@@ -302,12 +387,85 @@ impl MixerState {
         Ok(())
     }
 
-    fn free_channel_id(&self) -> ChannelId {
-        (1..)
-            .map(|number| format!("channel-{number}"))
-            .find(|id| self.channel(id).is_none())
-            .expect("sempre há um número livre")
+    fn apply_equalizer_preset(&mut self, channel: &str, preset: &str) -> Result<(), CommandError> {
+        let position = self.position(channel)?;
+        let preset = self
+            .equalizer_preset(preset)
+            .ok_or_else(|| CommandError::UnknownPreset(preset.into()))?;
+        self.channels[position].equalizer =
+            Equalizer { preset: Some(preset.id), bands: preset.bands };
+        Ok(())
     }
+
+    /// O seguinte ao atual, dando a volta; fora da lista, o primeiro.
+    fn next_equalizer_preset(
+        &self,
+        channel: &str,
+        presets: &[PresetId],
+    ) -> Result<PresetId, CommandError> {
+        let current = self.channels[self.position(channel)?].equalizer.preset.as_ref();
+        let known: Vec<_> =
+            presets.iter().filter(|id| self.equalizer_preset(id).is_some()).collect();
+        let next = known.iter().position(|id| Some(*id) == current).map_or(0, |index| index + 1);
+        known
+            .get(next)
+            .or(known.first())
+            .map(|id| id.to_string())
+            .ok_or_else(|| CommandError::UnknownPreset(presets.join(", ")))
+    }
+
+    fn save_equalizer_preset(&mut self, channel: &str, name: &str) -> Result<(), CommandError> {
+        let position = self.position(channel)?;
+        let name = valid_name(name)?;
+        let bands = self.channels[position].equalizer.bands;
+        let id = match self.equalizer_presets.iter_mut().find(|preset| preset.name == name) {
+            Some(preset) => {
+                preset.bands = bands;
+                preset.id.clone()
+            }
+            None => {
+                let id = free_id("preset", |id| self.equalizer_preset(id).is_some());
+                let group = PresetGroup::Custom;
+                self.equalizer_presets.push(EqualizerPreset { id: id.clone(), name, group, bands });
+                id
+            }
+        };
+        self.channels[position].equalizer.preset = Some(id.clone());
+        for equalizer in self.equalizers_using(&id) {
+            equalizer.bands = bands;
+        }
+        Ok(())
+    }
+
+    /// Quem usava o ajuste continua com o mesmo som, agora sem nome.
+    fn remove_equalizer_preset(&mut self, id: &str) -> Result<(), CommandError> {
+        let position = self
+            .equalizer_presets
+            .iter()
+            .position(|preset| preset.id == id)
+            .ok_or_else(|| CommandError::UnknownPreset(id.into()))?;
+        self.equalizer_presets.remove(position);
+        self.equalizers_using(id).for_each(|equalizer| equalizer.preset = None);
+        Ok(())
+    }
+
+    fn equalizers_using<'a>(&'a mut self, id: &'a str) -> impl Iterator<Item = &'a mut Equalizer> {
+        self.channels
+            .iter_mut()
+            .map(|channel| &mut channel.equalizer)
+            .filter(move |equalizer| equalizer.preset.as_deref() == Some(id))
+    }
+
+    fn free_channel_id(&self) -> ChannelId {
+        free_id("channel", |id| self.channel(id).is_some())
+    }
+}
+
+fn free_id(prefix: &str, is_taken: impl Fn(&str) -> bool) -> String {
+    (1..)
+        .map(|number| format!("{prefix}-{number}"))
+        .find(|id| !is_taken(id))
+        .expect("sempre há um número livre")
 }
 
 /// Infinito e NaN são recusados: em JSON eles viram `null`, e o arquivo de estado não abriria mais.
@@ -381,6 +539,55 @@ mod tests {
         listen_on(&mut state, None);
         assert_eq!(listen_on(&mut state, Some("headset")), 0.9);
         assert_eq!(state.master.stream, MixerState::default().master.stream);
+    }
+
+    fn preset_of(state: &MixerState, channel: &str) -> Option<String> {
+        state.channel(channel).unwrap().equalizer.preset.clone()
+    }
+
+    #[test]
+    fn cycling_presets_wraps_around_and_skips_the_missing_ones() {
+        let mut state = MixerState::default();
+        let mut cycle = |presets: &[&str]| {
+            let presets = presets.iter().map(ToString::to_string).collect();
+            state.apply(Command::CycleEqualizerPreset { channel: "game".into(), presets })?;
+            Ok::<_, CommandError>(preset_of(&state, "game").unwrap())
+        };
+        let presets = ["footsteps", "gone", "immersive"];
+        assert_eq!(cycle(&presets).unwrap(), "footsteps");
+        assert_eq!(cycle(&presets).unwrap(), "immersive");
+        assert_eq!(cycle(&presets).unwrap(), "footsteps");
+        assert!(cycle(&["gone"]).is_err() && cycle(&[]).is_err());
+    }
+
+    #[test]
+    fn a_saved_preset_can_be_replaced_and_removed() {
+        let mut state = MixerState::default();
+        let bands = |state: &mut MixerState, gain: f32| {
+            let (channel, bands) = ("game".into(), [gain; 10]);
+            state.apply(Command::SetEqualizerBands { channel, bands }).map(|_| ())
+        };
+        let save = Command::SaveEqualizerPreset { channel: "game".into(), name: " Meu ".into() };
+        bands(&mut state, 40.0).unwrap();
+        assert_eq!(state.channel("game").unwrap().equalizer.bands, [MAX_BAND_DB; 10]);
+        assert_eq!(preset_of(&state, "game"), None);
+        assert!(bands(&mut state, f32::NAN).is_err());
+
+        state.apply(save.clone()).unwrap();
+        let id = preset_of(&state, "game").unwrap();
+        let apply = Command::ApplyEqualizerPreset { channel: "media".into(), preset: id.clone() };
+        state.apply(apply).unwrap();
+
+        bands(&mut state, 3.0).unwrap();
+        state.apply(save).unwrap();
+        assert_eq!(state.equalizer_presets.len(), 1);
+        assert_eq!(state.channel("media").unwrap().equalizer.bands, [3.0; 10]);
+
+        state.apply(Command::RemoveEqualizerPreset { preset: id }).unwrap();
+        assert_eq!(state.channel("media").unwrap().equalizer.bands, [3.0; 10]);
+        assert_eq!(preset_of(&state, "media"), None);
+        let built_in = Command::RemoveEqualizerPreset { preset: "flat".into() };
+        assert!(state.apply(built_in).is_err());
     }
 
     #[test]
@@ -466,6 +673,38 @@ mod tests {
 
         state.apply(Command::RemoveChannel { id: "media".into() }).unwrap();
         assert_eq!(state.channel_for("zen.exe"), "aux");
+    }
+
+    #[test]
+    fn a_locked_channel_keeps_its_volume_but_can_be_muted() {
+        let mut state = MixerState::default();
+        let (id, mix) = ("mic".to_string(), MixSelection::Both);
+        state.apply(Command::SetChannelLocked { id: id.clone(), locked: true }).unwrap();
+        let before = state.clone();
+        let adjust = Command::AdjustVolume { target: id.clone(), mix, delta: -0.1 };
+        let refused = Err(CommandError::LockedChannel("Microfone".into()));
+        assert_eq!(state.apply(adjust.clone()), refused);
+        assert_eq!(state.apply(set_volume("mic", mix, 0.1)), refused);
+        assert_eq!(state, before);
+
+        state.apply(Command::ToggleMuted { target: id.clone(), mix }).unwrap();
+        assert_eq!(state.virtual_microphone_gain(), 0.0);
+        state.apply(set_volume("game", mix, 0.1)).unwrap();
+        state.apply(Command::SetChannelLocked { id, locked: false }).unwrap();
+        state.apply(adjust).unwrap();
+    }
+
+    #[test]
+    fn an_application_can_be_renamed_and_restored() {
+        let mut state = MixerState::default();
+        let mut rename = |name: Option<&str>| {
+            let (executable, name) = ("Game.EXE".into(), name.map(Into::into));
+            state.apply(Command::RenameApplication { executable, name })?;
+            Ok::<_, CommandError>(state.application_names.get("game.exe").cloned())
+        };
+        assert_eq!(rename(Some(" Meu jogo ")).unwrap().as_deref(), Some("Meu jogo"));
+        assert_eq!(rename(Some(" ")), Err(CommandError::EmptyName));
+        assert_eq!(rename(None).unwrap(), None);
     }
 
     #[test]

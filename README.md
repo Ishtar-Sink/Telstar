@@ -6,8 +6,10 @@ Mixer de som para Windows 11, com um volume para cada tipo de programa e duas mi
 
 ## O que faz
 
-- **Canais livres:** jogo, chat, mídia e quantos mais você criar. Cada programa entra no canal que você escolher.
+- **Canais livres:** jogo, chat, mídia e quantos mais você criar. Cada programa entra no canal que você escolher, com o nome que você quiser.
 - **Modo live:** cada canal tem um volume para você e outro para a transmissão.
+- **Volume bloqueado:** trave o volume dos canais que nunca mudam, como o microfone. O mudo continua livre.
+- **Equalizador:** dez faixas em cada canal, com ajustes prontos para jogo, música e voz, e os que você salvar.
 - **Microfone:** redução de ruído, silêncio entre falas e um mudo que vale também no Discord e no Teams.
 - **Aviso na tela:** mostra o volume ao mudar e avisa quando o microfone está mudo.
 - **Volta segura:** se o app fechar ou cair, um vigia baixa o volume e devolve o som às suas caixas. É opcional.
@@ -44,7 +46,7 @@ Para o Stream Dock, extraia o `Telstar-<versão>-stream-dock.zip` em `%APPDATA%\
 
 - O som chega às caixas com cerca de 55 a 65 ms de atraso.
 - Os sons do Windows só entram no canal Sistema quando o cabo é a saída padrão.
-- Ainda não há equalizador nem som surround.
+- Ainda não há som surround.
 
 ## Desenvolver
 

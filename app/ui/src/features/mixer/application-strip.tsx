@@ -5,6 +5,7 @@ import { ApplicationList } from '../applications/application-list';
 import type { ChannelApplication } from '../applications/group-applications';
 import { ChannelMenu } from '../channels/channel-menu';
 import { applicationChannels } from '../channels/channel-order';
+import { EqualizerButton } from '../equalizer/equalizer-button';
 import { Strip } from './strip';
 
 interface ApplicationStripProps {
@@ -27,7 +28,9 @@ export function ApplicationStrip({ channel, channels, applications, isDefault }:
       name={channel.name}
       color={channel.color}
       levels={channel.levels}
+      locked={channel.locked}
       menu={<ChannelMenu channel={channel} channels={channels} isDefault={isDefault} />}
+      equalizer={<EqualizerButton channel={channel} />}
       isDropTarget={isOver}
       {...dropHandlers}
     >

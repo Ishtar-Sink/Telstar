@@ -24,7 +24,7 @@ export const knobVolume: ControllerAction = {
 
   rotate(settings: RawSettings, { state }: MixerSnapshot, ticks: number): Command | undefined {
     const target = resolveLevelTarget(settings, DEFAULTS, state);
-    if (!target || !Number.isFinite(ticks) || ticks === 0) return undefined;
+    if (!target || target.isLocked || !Number.isFinite(ticks) || ticks === 0) return undefined;
     const step = readInteger(settings.step, DEFAULTS.step, 1, 100);
     return { type: "adjustVolume", target: target.id, mix: target.mix, delta: (ticks * step) / 100 };
   },

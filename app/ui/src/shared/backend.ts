@@ -6,6 +6,7 @@ import type {
   AudioDevice,
   Command,
   EngineStatus,
+  EqualizerPreset,
   LevelFeedback,
   Meters,
   MixerState,
@@ -20,6 +21,8 @@ export interface MixerBackend {
   getApplications(): Promise<AudioApplication[]>;
   getStatus(): Promise<EngineStatus>;
   getMeters(): Promise<Meters>;
+  /** Os ajustes que vêm com o app. */
+  getEqualizerPresets(): Promise<EqualizerPreset[]>;
   execute(command: Command): Promise<MixerState>;
   hideVolumeOverlay(): Promise<void>;
   onState(listener: (state: MixerState) => void): Promise<Unsubscribe>;
@@ -32,6 +35,7 @@ export const tauriBackend: MixerBackend = {
   getApplications: () => invoke('get_applications'),
   getStatus: () => invoke('get_status'),
   getMeters: () => invoke('get_meters'),
+  getEqualizerPresets: () => invoke('get_equalizer_presets'),
   execute: (command) => invoke('execute', { command }),
   hideVolumeOverlay: () => invoke('hide_volume_overlay'),
   onState: (listener) => listen<MixerState>('mixer://state', (event) => listener(event.payload)),

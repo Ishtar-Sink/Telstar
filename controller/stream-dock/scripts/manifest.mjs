@@ -52,6 +52,13 @@ export function buildManifest(product, version) {
       controller: "Keypad",
       images: ["microphone", "microphone-active"],
     },
+    {
+      name: "equalizer",
+      label: "Trocar o equalizador",
+      tooltip: "Usa um ajuste do equalizador num canal ou alterna entre vários.",
+      controller: "Keypad",
+      images: ["equalizer", "equalizer-active"],
+    },
   ];
   return {
     Name: product.name,

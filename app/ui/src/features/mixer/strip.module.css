@@ -43,6 +43,12 @@
   gap: var(--s1);
 }
 
+/* Vazio no geral, que não tem equalizador, mas do mesmo tamanho. */
+.equalizer {
+  flex: none;
+  height: calc(var(--space) * 8);
+}
+
 /* Mesma altura em todas as faixas, para os controles ficarem alinhados. */
 .footer {
   flex: none;

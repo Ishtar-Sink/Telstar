@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use support::Fixture;
-use telstar_core::{Command, DeviceRole, MixSelection, MixerState, MASTER};
+use telstar_core::{
+    built_in_presets, Command, DeviceRole, EqualizerPreset, MixSelection, MixerState, MASTER,
+};
 use telstar_service::api::{self, ApiServer};
 use telstar_service::{CommandOrigin, ServiceEvent};
 
@@ -96,6 +98,14 @@ fn state_and_devices_are_served() {
 }
 
 #[test]
+fn the_ready_equalizer_presets_are_served() {
+    let response = Api::new().get("/v1/equalizer-presets");
+    assert_eq!(response.status, 200);
+    let presets: Vec<EqualizerPreset> = serde_json::from_str(&response.body).unwrap();
+    assert_eq!(presets, built_in_presets());
+}
+
+#[test]
 fn an_engine_failure_is_reported() {
     let api = Api::new();
     *api.fixture.engine.devices_fail.lock().unwrap() = true;
@@ -148,6 +158,7 @@ fn a_foreign_host_is_forbidden_on_every_route() {
             ("GET", "/v1/health"),
             ("GET", "/v1/state"),
             ("GET", "/v1/devices"),
+            ("GET", "/v1/equalizer-presets"),
             ("GET", "/v1/events"),
             ("POST", "/v1/commands"),
             ("GET", "/nope"),

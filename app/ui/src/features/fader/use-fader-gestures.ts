@@ -3,8 +3,11 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import type { OptimisticValue } from '../../shared/hooks/use-optimistic-value';
 import { createWheelAccumulator, RESET_VOLUME, volumeAt, volumeForKey } from './fader-steps';
 
-/** Liga teclado, roda, arraste e duplo clique ao valor do controle. */
-export function useFaderGestures({ latest, change, hold, release }: OptimisticValue<number>) {
+/** Liga teclado, roda, arraste e duplo clique ao valor do controle, salvo se ele está bloqueado. */
+export function useFaderGestures(
+  { latest, change, hold, release }: OptimisticValue<number>,
+  locked: boolean,
+) {
   const slider = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   /** Distância entre o ponteiro e o centro do botão, para ele não pular ao ser agarrado. */
@@ -12,7 +15,7 @@ export function useFaderGestures({ latest, change, hold, release }: OptimisticVa
 
   useEffect(() => {
     const element = slider.current;
-    if (!element) return;
+    if (!element || locked) return;
     const accumulate = createWheelAccumulator();
     const onWheel = (event: WheelEvent) => {
       if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
@@ -23,7 +26,7 @@ export function useFaderGestures({ latest, change, hold, release }: OptimisticVa
     // O React registra a roda como passiva, e aí não daria para impedir a rolagem.
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
-  }, [latest, change]);
+  }, [latest, change, locked]);
 
   function moveTo(pointerY: number) {
     const next = volumeAt(pointerY, slider.current!.getBoundingClientRect());
@@ -65,13 +68,18 @@ export function useFaderGestures({ latest, change, hold, release }: OptimisticVa
     slider,
     thumb,
     handlers: {
-      onKeyDown,
-      onPointerDown,
-      onPointerMove,
+      ...(locked
+        ? {}
+        : {
+            onKeyDown,
+            onPointerDown,
+            onPointerMove,
+            onDoubleClick: () => change(RESET_VOLUME),
+          }),
+      // Soltar vale sempre: o bloqueio pode chegar no meio de um arraste.
       onPointerUp: endDrag,
       onPointerCancel: endDrag,
       onLostPointerCapture: endDrag,
-      onDoubleClick: () => change(RESET_VOLUME),
     },
   };
 }
