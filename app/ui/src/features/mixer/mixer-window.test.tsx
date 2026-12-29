@@ -149,7 +149,7 @@ describe('canais', () => {
     await screen.findByRole('region', { name: 'Amigos' });
 
     await choose(user, 'Amigos', 'Mover para a direita');
-    await choose(user, 'Amigos', 'Receber programas novos aqui');
+    await choose(user, 'Amigos', 'Definir como canal padrão');
     await choose(user, 'Jogo', 'Remover canal…');
     await user.click(screen.getByRole('button', { name: 'Remover' }));
     await user.click(screen.getByRole('button', { name: 'Adicionar canal' }));
@@ -186,7 +186,7 @@ describe('configurações', () => {
   it('escolhe e limpa um dispositivo', async () => {
     const { commands, user } = await openMixer();
     await openSettings(user, 'Dispositivos');
-    const monitor = screen.getByRole('button', { name: /Suas caixas ou fone/ });
+    const monitor = screen.getByRole('button', { name: /Caixas ou fone/ });
     await user.click(monitor);
     await user.click(screen.getByRole('option', { name: /Alto-falantes/ }));
     await user.click(monitor);
@@ -200,9 +200,9 @@ describe('configurações', () => {
   it('manda cada grupo inteiro, sem uma mudança desfazer a outra', async () => {
     const { commands, user } = await openMixer();
     await openSettings(user, 'Microfone');
-    fireEvent.click(screen.getByRole('switch', { name: 'Tirar o ruído da sua voz' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Reduzir ruído' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Silenciar entre falas' }));
-    fireEvent.change(await screen.findByRole('slider', { name: 'Abrir o microfone a partir de' }), {
+    fireEvent.change(await screen.findByRole('slider', { name: 'Limiar de abertura' }), {
       target: { value: '-30' },
     });
     await waitFor(() =>
@@ -237,7 +237,7 @@ describe('configurações', () => {
     await openSettings(user, 'Avisos na tela');
     await user.click(screen.getByRole('switch', { name: 'Tocar um som ao silenciar' }));
     await user.click(screen.getByRole('tab', { name: 'Sistema' }));
-    await user.click(screen.getByRole('switch', { name: 'Assumir o som do Windows' }));
+    await user.click(screen.getByRole('switch', { name: 'Usar o Telstar como saída padrão' }));
     expect(commands).toEqual([
       { type: 'setOverlay', settings: expect.objectContaining({ cueEnabled: false, cueVolume: 0.6 }) },
       {
@@ -259,7 +259,7 @@ describe('avisos', () => {
   it('com os cabos instalados, preenche os papéis deles', async () => {
     const { commands, user } = await openMixer('unconfigured');
     await user.click(await screen.findByRole('button', { name: 'Abrir Dispositivos' }));
-    await user.click(screen.getByRole('button', { name: 'Escolher os cabos por mim' }));
+    await user.click(screen.getByRole('button', { name: 'Selecionar cabos automaticamente' }));
     await waitFor(() =>
       expect(commands).toEqual([
         { type: 'setDevice', role: 'sink', device: 'cable-in' },
@@ -271,8 +271,8 @@ describe('avisos', () => {
 
   it('avisa quando um dispositivo falha', async () => {
     await openMixer('failure');
-    expect(await screen.findByText('Um dispositivo parou')).toBeVisible();
-    expect(screen.queryByText('Som ligado')).not.toBeInTheDocument();
+    expect(await screen.findByText('Falha em um dispositivo')).toBeVisible();
+    expect(screen.queryByText('Áudio ativo')).not.toBeInTheDocument();
   });
 
   it('mostra o erro de um comando recusado', async () => {

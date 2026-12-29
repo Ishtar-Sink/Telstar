@@ -108,6 +108,11 @@ pub enum Command {
     RemoveEqualizerPreset {
         preset: PresetId,
     },
+    /// Aproxima o som baixo do alto em cada programa do canal, de 0 a 1.
+    SetLeveling {
+        channel: ChannelId,
+        strength: f32,
+    },
     SetDevice {
         role: DeviceRole,
         device: Option<DeviceId>,
@@ -245,6 +250,10 @@ impl MixerState {
                 self.save_equalizer_preset(&channel, &name)?;
             }
             Command::RemoveEqualizerPreset { preset } => self.remove_equalizer_preset(&preset)?,
+            Command::SetLeveling { channel, strength } => {
+                let position = self.position(&channel)?;
+                self.channels[position].leveling = within(strength, SLIDER_RANGE)?;
+            }
             Command::SetDevice { role: DeviceRole::Monitor, device } => self.set_monitor(device),
             Command::SetDevice { role, device } => self.devices.set(role, device),
             Command::SetMicrophoneProcessing { mut settings } => {
@@ -355,6 +364,7 @@ impl MixerState {
             levels: MixLevels::uniform(NEW_CHANNEL_VOLUME),
             locked: false,
             equalizer: Equalizer::default(),
+            leveling: 0.0,
         };
         self.channels.push(channel);
         Ok(())
@@ -592,6 +602,19 @@ mod tests {
         assert_eq!(preset_of(&state, "media"), None);
         let built_in = Command::RemoveEqualizerPreset { preset: "flat".into() };
         assert!(state.apply(built_in).is_err());
+    }
+
+    #[test]
+    fn leveling_belongs_to_one_channel_and_stays_in_range() {
+        let mut state = MixerState::default();
+        let mut set = |strength| {
+            state.apply(Command::SetLeveling { channel: "media".into(), strength })?;
+            Ok::<_, CommandError>(state.channel("media").unwrap().leveling)
+        };
+        assert_eq!(set(0.45).unwrap(), 0.45);
+        assert_eq!(set(3.0).unwrap(), 1.0);
+        assert!(set(f32::NAN).is_err());
+        assert_eq!(state.channel("game").unwrap().leveling, 0.0);
     }
 
     #[test]

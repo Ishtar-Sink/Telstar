@@ -56,7 +56,7 @@ export function ChannelDialog({ title, confirmLabel, initial, onConfirm, onClose
           value={name}
           maxLength={24}
           autoComplete="off"
-          error={isNameMissing ? 'Escreva um nome para o canal.' : undefined}
+          error={isNameMissing ? 'Informe um nome para o canal.' : undefined}
           onChange={(event) => {
             setName(event.target.value);
             setNameMissing(false);

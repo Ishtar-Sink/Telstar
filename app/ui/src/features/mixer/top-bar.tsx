@@ -14,7 +14,7 @@ export function TopBar({ isRunning, onAddChannel, onOpenSettings }: TopBarProps)
   return (
     <header className={styles.root}>
       <h1 className={styles.name}>{PRODUCT_NAME}</h1>
-      {isRunning ? <Badge tone="success">Som ligado</Badge> : null}
+      {isRunning ? <Badge tone="success">Áudio ativo</Badge> : null}
       <div className={styles.actions}>
         <Button variant="ghost" icon={<Plus size={16} />} onClick={onAddChannel}>
           Adicionar canal

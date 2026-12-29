@@ -9,6 +9,15 @@ const COUNT = BAND_FREQUENCIES.length;
 /** A escala mostra só as oitavas, a cada três faixas; todos os números não caberiam. */
 const isOctave = (index: number) => index % 3 === 2;
 
+/** Linhas da grade, em dB. */
+const GRID_DB = [12, 6, 0, -6, -12];
+/** Quantas faixas cada região ocupa: até 200 Hz, até 3,15 kHz e o resto. */
+const REGIONS = [
+  { label: 'Graves', bands: 11 },
+  { label: 'Médios', bands: 12 },
+  { label: 'Agudos', bands: 8 },
+];
+
 const number = new Intl.NumberFormat('pt-BR');
 const gainFormat = new Intl.NumberFormat('pt-BR', {
   signDisplay: 'exceptZero',
@@ -17,6 +26,8 @@ const gainFormat = new Intl.NumberFormat('pt-BR', {
 
 const shortFrequency = (hertz: number) =>
   hertz < 1000 ? `${Math.floor(hertz)}` : `${number.format(hertz / 1000)}k`;
+const unitFrequency = (hertz: number) =>
+  hertz < 1000 ? `${number.format(hertz)} Hz` : `${number.format(hertz / 1000)} kHz`;
 const spokenFrequency = (hertz: number) =>
   hertz < 1000 ? `${number.format(hertz)} hertz` : `${number.format(hertz / 1000)} quilohertz`;
 /** De 0, em cima, a 1, embaixo. */
@@ -53,10 +64,12 @@ export function BandEditor({ bands, onChange }: BandEditorProps) {
 
   return (
     <div className={styles.root}>
-      <div className={styles.readout} aria-hidden="true">
-        {active === null
-          ? 'Clique numa faixa, ou arraste para desenhar a curva.'
-          : `${spokenFrequency(BAND_FREQUENCIES[active] ?? 0)}: ${gainFormat.format(bands[active] ?? 0)} dB`}
+      <div className={styles.gains} aria-hidden="true">
+        {GRID_DB.map((gain) => (
+          <span key={gain} style={{ '--position': position(gain) } as CSSProperties}>
+            {gainFormat.format(gain)}
+          </span>
+        ))}
       </div>
       <div
         className={styles.plot}
@@ -66,6 +79,24 @@ export function BandEditor({ bands, onChange }: BandEditorProps) {
         onPointerMove={follow}
         onPointerLeave={() => setActive(null)}
       >
+        {GRID_DB.slice(1, -1).map((gain) => (
+          <span
+            key={gain}
+            className={styles.gridLine}
+            data-zero={gain === 0 || undefined}
+            style={{ '--position': position(gain) } as CSSProperties}
+          />
+        ))}
+        {active === null ? null : (
+          <span
+            className={styles.readout}
+            data-side={active < COUNT / 2 ? 'right' : 'left'}
+            aria-hidden="true"
+          >
+            {unitFrequency(BAND_FREQUENCIES[active] ?? 0)}
+            <strong>{gainFormat.format(bands[active] ?? 0)} dB</strong>
+          </span>
+        )}
         <svg
           className={styles.curve}
           viewBox={`0 0 ${COUNT} 1`}
@@ -94,6 +125,7 @@ export function BandEditor({ bands, onChange }: BandEditorProps) {
                 step={STEP_DB}
                 value={gain}
                 onFocus={() => setActive(index)}
+                onBlur={() => setActive(null)}
                 onChange={(event) => onChange(index, Number(event.target.value))}
               />
               <span className={styles.knob} />
@@ -104,6 +136,13 @@ export function BandEditor({ bands, onChange }: BandEditorProps) {
       <div className={styles.scale} aria-hidden="true">
         {BAND_FREQUENCIES.map((frequency, index) => (
           <span key={frequency}>{isOctave(index) ? shortFrequency(frequency) : null}</span>
+        ))}
+      </div>
+      <div className={styles.regions} aria-hidden="true">
+        {REGIONS.map(({ label, bands: span }) => (
+          <span key={label} style={{ flexGrow: span }}>
+            {label}
+          </span>
         ))}
       </div>
     </div>

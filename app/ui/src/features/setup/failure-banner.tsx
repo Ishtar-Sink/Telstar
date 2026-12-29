@@ -13,12 +13,12 @@ export function FailureBanner({ failures, onOpenDevices }: FailureBannerProps) {
     <Callout
       tone="danger"
       live="polite"
-      title={failures.length === 1 ? 'Um dispositivo parou' : 'Alguns dispositivos pararam'}
+      title={failures.length === 1 ? 'Falha em um dispositivo' : 'Falha em mais de um dispositivo'}
       action={<Button onClick={onOpenDevices}>Abrir Dispositivos</Button>}
     >
       {failures.map(({ title, detail }) => (
         <p key={title} className={styles.text}>
-          <strong>{title}:</strong> {detail ?? 'Não está respondendo.'} Tentando de novo.
+          <strong>{title}:</strong> {detail ?? 'Sem resposta.'} Tentando reconectar.
         </p>
       ))}
     </Callout>

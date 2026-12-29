@@ -9,7 +9,7 @@ Mixer de som para Windows com duas mixagens independentes: a que você ouve (`mo
 3. Cada saída soma os canais com o ganho da mixagem dela: `monitor` vai para as caixas e `stream` para o cabo que o OBS captura.
 4. O microfone físico passa pela redução de ruído e pelo gate e sai também num cabo próprio (`virtualMicrophone`), que o Discord e os jogos usam.
 
-Cada programa passa pelo equalizador do canal dele antes dos ganhos, então o ajuste vale nas duas mixagens.
+Cada programa passa pelo equalizador e pelo nivelador do canal dele antes dos ganhos, então os dois ajustes valem nas duas mixagens.
 
 Um controle nunca move outro. O geral só multiplica o resultado: `ganho = canal³ × geral³`.
 
@@ -46,6 +46,7 @@ Exemplos de comando:
 {"type":"toggleMuted","target":"mic","mix":"both"}
 {"type":"setDevice","role":"monitor","device":"{0.0.0.00000000}.{...}"}
 {"type":"applyEqualizerPreset","channel":"game","preset":"footsteps"}
+{"type":"setLeveling","channel":"media","strength":0.6}
 {"type":"cycleEqualizerPreset","channel":"game","presets":["footsteps","immersive"]}
 ```
 
@@ -62,6 +63,17 @@ Janelas: `main`; `overlay-volume` e `overlay-microphone`, transparentes, sempre 
 ## Canal bloqueado
 
 Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados com 422. O mudo e o geral continuam agindo sobre ele. O bloqueio muda por `setChannelLocked`.
+
+## Nivelador de volume
+
+`Channel::leveling`, de 0 a 1, aproxima o som baixo do alto em cada programa do canal (`crates/engine/src/dsp/leveler.rs`).
+
+- **Medida:** volume percebido em LUFS, com a ponderação K da ITU-R BS.1770. Vale a maior entre uma média lenta (0,4 s) e uma rápida (10 ms) com 4 dB de desconto.
+- **Ganho:** `força × (-20 LUFS - medida)`, entre +15 e -30 dB. Equivale a um compressor de razão `1 / (1 - força)`.
+- **Tempo:** desce em 3 ms e sobe a 8 dB por segundo. Abaixo de -45 LUFS o ganho só pode descer, para não amplificar o fundo.
+- Não soma atraso. Em 0, o som passa sem mudança nenhuma.
+- Cada programa tem a própria medida: um alto não abaixa o outro no mesmo canal.
+- Fica antes do volume do canal, senão desfaria a escolha do usuário. O limitador da saída segura os picos.
 
 ## Voz e teste do microfone
 

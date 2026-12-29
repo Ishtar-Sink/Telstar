@@ -42,19 +42,19 @@ export function DeviceSettings({ chosen, devices, status }: DeviceSettingsProps)
 
   return (
     <div className={styles.section}>
-      <SettingsGroup title="Seus aparelhos">
+      <SettingsGroup title="Dispositivos físicos">
         {DEVICE_ROLE_INFO.filter((info) => info.isPhysical).map(setting)}
       </SettingsGroup>
       <SettingsGroup
         title="Cabos virtuais"
-        help={`Ligam o ${PRODUCT_NAME} aos outros programas. Com tudo funcionando, não precisa mexer aqui.`}
+        help={`Transportam o áudio entre o ${PRODUCT_NAME} e os outros programas.`}
       >
         {suggestions.length > 0 ? (
           <Button block icon={<Cable size={16} />} onClick={() => void applySuggestions()}>
-            Escolher os cabos por mim
+            Selecionar cabos automaticamente
           </Button>
         ) : null}
-        <Disclosure title="Ver os cabos" open={showCables} onOpenChange={setShowCables}>
+        <Disclosure title="Configuração dos cabos" open={showCables} onOpenChange={setShowCables}>
           <div className={styles.cables}>{cables.map(setting)}</div>
         </Disclosure>
       </SettingsGroup>

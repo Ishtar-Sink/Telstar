@@ -17,7 +17,7 @@ export function ApplicationList({ channel, applications, destinations, receivesN
     <section className={styles.root} aria-label={`Programas em ${channel.name}`}>
       <h3 className={styles.title}>
         Programas
-        {receivesNew ? <Badge title="Programas novos entram neste canal">+ novos</Badge> : null}
+        {receivesNew ? <Badge title="Programas novos entram neste canal">Padrão</Badge> : null}
       </h3>
       {applications.length > 0 ? (
         <ul className={styles.list}>
@@ -32,7 +32,7 @@ export function ApplicationList({ channel, applications, destinations, receivesN
           ))}
         </ul>
       ) : (
-        <p className={styles.empty}>Arraste um programa para cá</p>
+        <p className={styles.empty}>Arraste um programa para este canal</p>
       )}
     </section>
   );

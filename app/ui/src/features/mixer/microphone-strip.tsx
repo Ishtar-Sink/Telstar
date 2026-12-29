@@ -32,11 +32,18 @@ export function MicrophoneStrip({
       color={channel.color}
       levels={channel.levels}
       locked={channel.locked}
-      menu={<ChannelMenu channel={channel} channels={channels} isDefault={false} />}
+      menu={
+        <ChannelMenu
+          channel={channel}
+          channels={channels}
+          isDefault={false}
+          onOpenSound={onOpenEqualizer}
+        />
+      }
       equalizer={<EqualizerButton channel={channel} onOpen={onOpenEqualizer} />}
     >
       <Switch
-        label="Tirar ruído"
+        label="Reduzir ruído"
         checked={settings.noiseSuppression}
         onCheckedChange={(noiseSuppression) => update({ noiseSuppression })}
       />

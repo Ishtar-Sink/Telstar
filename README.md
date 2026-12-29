@@ -10,6 +10,7 @@ Mixer de som para Windows 11, com um volume para cada tipo de programa e duas mi
 - **Modo live:** cada canal tem um volume para você e outro para a transmissão.
 - **Volume bloqueado:** trave o volume dos canais que nunca mudam, como o microfone. O mudo continua livre.
 - **Equalizador:** 31 faixas em cada canal, com ajustes prontos para jogos, música, filmes, vídeos e voz, e os que você salvar.
+- **Volume nivelado:** em cada canal, de 0 a 100%, reduz a diferença entre a fala baixa e a música alta.
 - **Microfone:** redução de ruído com dois tipos e força ajustável, silêncio entre falas e um mudo que vale também no Discord e no Teams. O teste grava 8 segundos e toca o antes e o depois.
 - **Aviso na tela:** mostra o volume ao mudar e avisa quando o microfone está mudo.
 - **Volta segura:** se o app fechar ou cair, um vigia baixa o volume e devolve o som às suas caixas. É opcional.
@@ -28,8 +29,8 @@ Sem conta, sem telemetria e sem anúncios. A API do app só atende o próprio co
 
 2. Baixe o `Telstar-<versão>-instalador.exe` em [Releases](https://github.com/Ishtar-Sink/Telstar/releases) e abra. Não precisa de administrador.
 3. O instalador ainda não é assinado, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações** e em **Executar assim mesmo**. O `SHA256SUMS.txt` da mesma página serve para conferir o arquivo.
-4. No Telstar, abra **Configurações › Dispositivos**, clique em **Escolher os cabos por mim** e escolha suas caixas e seu microfone.
-5. Abaixe o volume das caixas e ligue **Assumir o som do Windows**.
+4. No Telstar, abra **Configurações › Dispositivos**, clique em **Selecionar cabos automaticamente** e selecione as caixas e o microfone.
+5. Abaixe o volume das caixas e ligue **Usar o Telstar como saída padrão**.
 
 Nos outros programas:
 

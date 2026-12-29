@@ -16,12 +16,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A trilha nativa fica clara demais no tema escuro. */
 .input {
+  --track: calc(var(--space) * 1.5);
+  --handle: calc(var(--space) * 4);
+  --accent: var(--channel-color, var(--primary));
+
   width: 100%;
   height: var(--s6);
   margin: 0;
-  accent-color: var(--primary);
+  background: transparent;
   cursor: pointer;
+  appearance: none;
+}
+
+.input::-webkit-slider-runnable-track {
+  height: var(--track);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--accent) calc(var(--handle) / 2 + var(--fill) * (100% - var(--handle))),
+    var(--border-strong) 0
+  );
+}
+
+.input::-webkit-slider-thumb {
+  width: var(--handle);
+  height: var(--handle);
+  margin-top: calc((var(--track) - var(--handle)) / 2);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  appearance: none;
 }
 
 .input:focus-visible {

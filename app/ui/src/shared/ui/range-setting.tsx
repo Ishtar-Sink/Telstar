@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 
 import styles from './range-setting.module.css';
 
@@ -40,6 +40,7 @@ export function RangeSetting({
         id={id}
         type="range"
         className={styles.input}
+        style={{ '--fill': (value - min) / (max - min) } as CSSProperties}
         min={min}
         max={max}
         step={step}

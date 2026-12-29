@@ -44,6 +44,9 @@ pub struct Channel {
     pub locked: bool,
     #[serde(default)]
     pub equalizer: Equalizer,
+    /// Quanto aproximar o som baixo do alto em cada programa: de 0 (nada) a 1 (tudo igual).
+    #[serde(default)]
+    pub leveling: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -227,6 +230,7 @@ impl Default for MixerState {
             levels: MixLevels::uniform(0.7),
             locked: false,
             equalizer: Equalizer::default(),
+            leveling: 0.0,
         };
         let mut microphone_levels = MixLevels::uniform(1.0);
         // Ouvir o próprio microfone é opcional, e não a surpresa da primeira abertura.
@@ -250,6 +254,7 @@ impl Default for MixerState {
                     levels: microphone_levels,
                     locked: false,
                     equalizer: Equalizer::default(),
+                    leveling: 0.0,
                 },
             ],
             default_channel: "aux".into(),

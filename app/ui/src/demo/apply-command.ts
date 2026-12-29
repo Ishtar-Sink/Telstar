@@ -62,6 +62,8 @@ export function applyCommand(state: MixerState, command: Command): MixerState {
       return savePreset(state, command);
     case 'removeEqualizerPreset':
       return removePreset(state, command.preset);
+    case 'setLeveling':
+      return updateById(state, command.channel, { leveling: clamp(command.strength, 0, 1) });
     case 'setDevice':
       return { ...state, devices: { ...state.devices, [command.role]: command.device } };
     case 'setMicrophoneProcessing':
@@ -189,6 +191,7 @@ function addChannel(state: MixerState, { name, color }: CommandOf<'addChannel'>)
     levels: levels(0.7, 0.7),
     locked: false,
     equalizer: flatEqualizer(),
+    leveling: 0,
   };
   return { ...state, channels: [...state.channels, channel] };
 }

@@ -21,7 +21,7 @@ export function SetupBanner({ progress, onOpenDevices }: SetupBannerProps) {
   return (
     <Callout
       tone="info"
-      title={needsCables ? 'Faltam os cabos de som virtuais' : 'Falta escolher por onde o som passa'}
+      title={needsCables ? 'Cabos virtuais não instalados' : 'Dispositivos não configurados'}
       action={
         <div className={styles.actions}>
           {needsCables ? <CopyAddress /> : null}
@@ -38,7 +38,7 @@ export function SetupBanner({ progress, onOpenDevices }: SetupBannerProps) {
             Windows. {missingCables.includes(PAID_CABLES) ? PAID_CABLES_HINT : null}
           </>
         ) : (
-          <>Escolha: {missingRoles.join(', ')}.</>
+          <>Selecione: {missingRoles.join(', ')}.</>
         )}
       </p>
     </Callout>

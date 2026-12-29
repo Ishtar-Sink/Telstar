@@ -50,7 +50,7 @@ export function Fader({
           aria-valuenow={Math.round(control.value * 100)}
           aria-valuetext={muted ? `${shown}, mudo` : shown}
           title={
-            locked ? 'Volume bloqueado. Desbloqueie no menu do canal' : 'Dois cliques voltam para 70%'
+            locked ? 'Volume bloqueado. Desbloqueie no menu do canal.' : 'Duplo clique restaura 70%'
           }
           {...handlers}
         >

@@ -57,7 +57,7 @@ export function ApplicationChip({ application, channelId, destinations }: Applic
         draggable={canMove}
         onDragStart={(event) => startApplicationDrag(event, executable)}
         label={`${displayName}${active ? '' : ', sem som agora'}: opções`}
-        title={`${displayName}: arraste para mover ou clique para ver as opções`}
+        title={`${displayName}: arraste para outro canal ou clique para ver as opções`}
         trigger={
           <>
             <span className={styles.dot} aria-hidden="true" />

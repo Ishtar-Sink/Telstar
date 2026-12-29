@@ -10,6 +10,7 @@ use crate::{
         cue::{CuePlayer, CueTrigger},
         equalizer::EqualizerFilter,
         fade_in::FadeIn,
+        leveler::Leveler,
         limiter::Limiter,
         smoothed_gain::SmoothedGain,
     },
@@ -26,13 +27,20 @@ pub struct MixerInput {
     reader: LinkReader,
     control: Arc<SourceControl>,
     equalizer: EqualizerFilter,
+    leveler: Leveler,
     gain: SmoothedGain,
 }
 
 impl MixerInput {
     pub fn new(reader: LinkReader, control: Arc<SourceControl>, output: Output) -> Self {
         let gain = SmoothedGain::new(control.gain(output));
-        Self { reader, control, equalizer: EqualizerFilter::default(), gain }
+        Self {
+            reader,
+            control,
+            equalizer: EqualizerFilter::default(),
+            leveler: Leveler::default(),
+            gain,
+        }
     }
 }
 
@@ -176,6 +184,8 @@ fn mix_input(
 ) -> f32 {
     input.reader.read(scratch, now);
     input.equalizer.process(scratch, &input.control.equalizer());
+    // Antes do ganho: depois dele, desfaria o volume que o usuário escolheu.
+    input.leveler.process(scratch, input.control.leveling());
     input.gain.set_target(input.control.gain(output));
     let mut peak = 0f32;
     for (sum, frame) in mix.iter_mut().zip(scratch) {

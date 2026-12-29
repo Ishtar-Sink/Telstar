@@ -15,10 +15,14 @@ async function openEqualizer() {
 
 it('filtra por categoria, aplica e mostra o escolhido na faixa do canal', async () => {
   const { commands, user } = await openEqualizer();
-  await user.click(screen.getByRole('button', { name: 'Filmes e vídeos' }));
+  const filterBy = async (category: string) => {
+    await user.click(screen.getByRole('button', { name: /^Categoria/ }));
+    await user.click(screen.getByRole('option', { name: category }));
+  };
+  await filterBy('Filmes e vídeos');
   expect(screen.queryByRole('button', { name: /^Passos/ })).toBeNull();
   expect(screen.getByRole('button', { name: /^Séries/ })).toBeVisible();
-  await user.click(screen.getByRole('button', { name: 'Jogos' }));
+  await filterBy('Jogos');
   await user.click(screen.getByRole('button', { name: /^Passos/ }));
   expect(commands).toEqual([{ type: 'applyEqualizerPreset', channel: 'game', preset: 'footsteps' }]);
   await user.click(screen.getByRole('button', { name: 'Voltar ao mixer' }));
@@ -35,9 +39,17 @@ it('mexe numa faixa só, salva o ajuste e o exclui', async () => {
     expect(commands).toEqual([{ type: 'setEqualizerBands', channel: 'game', bands }]),
   );
 
-  await user.type(screen.getByRole('textbox', { name: 'Salvar como' }), 'Meu som');
-  await user.click(screen.getByRole('button', { name: 'Salvar ajuste' }));
-  await user.click(await screen.findByRole('button', { name: 'Excluir Meu som' }));
+  await user.click(screen.getByRole('button', { name: 'Salvar…' }));
+  await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Meu som');
+  await user.click(screen.getByRole('button', { name: 'Salvar' }));
+  const remove = await screen.findByRole('button', { name: 'Excluir Meu som' });
+
+  await user.click(screen.getByRole('button', { name: 'Salvar…' }));
+  expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Meu som');
+  expect(screen.getByRole('button', { name: 'Substituir' })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+  await user.click(remove);
   expect(commands.slice(1)).toEqual([
     { type: 'saveEqualizerPreset', channel: 'game', name: 'Meu som' },
     { type: 'removeEqualizerPreset', preset: 'preset-1' },
@@ -66,4 +78,18 @@ it('troca de canal sem sair da tela', async () => {
   await user.click(screen.getByRole('button', { name: 'Chat' }));
   await user.click(screen.getByRole('button', { name: /^Rock/ }));
   expect(commands).toEqual([{ type: 'applyEqualizerPreset', channel: 'chat', preset: 'rock' }]);
+});
+
+it('nivela o volume com ajuste fino e mostra que está ligado', async () => {
+  const { commands, user } = await openEqualizer();
+  const slider = screen.getByRole('slider', { name: 'Nivelar volume' });
+  expect(slider).toHaveAttribute('aria-valuetext', 'Desligado');
+  fireEvent.change(slider, { target: { value: '0.37' } });
+  await waitFor(() =>
+    expect(commands).toEqual([{ type: 'setLeveling', channel: 'game', strength: 0.37 }]),
+  );
+  await user.click(screen.getByRole('button', { name: 'Voltar ao mixer' }));
+  expect(
+    screen.getByRole('button', { name: /^Equalizador de Jogo.*com volume nivelado$/ }),
+  ).toBeVisible();
 });

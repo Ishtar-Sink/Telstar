@@ -84,6 +84,7 @@ pub struct SourceControl {
     gains: [AtomicF32; 3],
     equalizer: [AtomicF32; BAND_COUNT],
     equalizer_headroom: AtomicF32,
+    leveling: AtomicF32,
     peaks: [PeakMeter; 3],
     capture_gaps: AtomicU32,
 }
@@ -102,6 +103,11 @@ impl SourceControl {
             gains: std::array::from_fn(|band| self.equalizer[band].load()),
             headroom: self.equalizer_headroom.load(),
         }
+    }
+
+    /// Força do nivelador, de 0 a 1.
+    pub fn leveling(&self) -> f32 {
+        self.leveling.load()
     }
 
     fn set_equalizer(&self, bands: &Bands) {
@@ -136,6 +142,7 @@ impl Table {
     fn update_gains(&self, kind: &SourceKind, control: &SourceControl) {
         if let Some(channel) = kind.channel(&self.state) {
             control.set_equalizer(&channel.equalizer.bands);
+            control.leveling.store(channel.leveling);
         }
         let is_switching = self.playing_monitor != self.state.devices.monitor;
         for output in Output::ALL {
@@ -275,19 +282,22 @@ mod tests {
     }
 
     #[test]
-    fn a_source_uses_the_equalizer_of_its_channel() {
+    fn a_source_uses_the_sound_settings_of_its_channel() {
         let routing = Routing::default();
         let control = routing.add_source(application("game.exe"));
         let mut state = MixerState::default();
         let (channel, bands) = ("aux".into(), [3.0; BAND_COUNT]);
         state.apply(Command::SetEqualizerBands { channel, bands }).unwrap();
+        state.apply(Command::SetLeveling { channel: "aux".into(), strength: 0.6 }).unwrap();
         routing.apply(&state);
         assert_eq!(control.equalizer(), Tuning::new(&bands));
+        assert_eq!(control.leveling(), 0.6);
 
         let (executable, channel) = ("game.exe".into(), Some("game".into()));
         state.apply(Command::RouteApplication { executable, channel }).unwrap();
         routing.apply(&state);
         assert_eq!(control.equalizer(), Tuning::default());
+        assert_eq!(control.leveling(), 0.0);
     }
 
     #[test]

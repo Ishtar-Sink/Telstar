@@ -26,20 +26,20 @@ export function SystemSettings({ behavior, theme }: { behavior: Behavior; theme:
     <div className={styles.section}>
       <SettingsGroup title="Windows">
         <Switch
-          label="Abrir junto com o Windows"
+          label="Iniciar com o Windows"
           checked={settings.startWithWindows}
           onCheckedChange={(startWithWindows) => update({ startWithWindows })}
         />
         <Switch
-          label="Assumir o som do Windows"
-          help={`Tudo o que toca passa pelo ${PRODUCT_NAME}. Se ele fechar ou cair, o som volta sozinho para as suas caixas.`}
+          label={`Usar o ${PRODUCT_NAME} como saída padrão`}
+          help={`Direciona o áudio do Windows para o mixer. Se o app for encerrado ou falhar, a saída física é restaurada.`}
           checked={settings.manageDefaultDevice}
           onCheckedChange={(manageDefaultDevice) => update({ manageDefaultDevice })}
         />
         {settings.manageDefaultDevice ? (
           <RangeSetting
-            label="Volume máximo das caixas se o app cair"
-            help="Evita o susto do som voltando no talo."
+            label="Limite de volume ao restaurar a saída"
+            help="Volume máximo aplicado à saída física quando o áudio volta para ela."
             min={0}
             max={1}
             step={0.05}

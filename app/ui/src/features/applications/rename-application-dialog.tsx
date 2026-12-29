@@ -42,7 +42,7 @@ export function RenameApplicationDialog({
       <form id={formId} onSubmit={submit}>
         <TextField
           label="Nome"
-          help={`Deixe vazio para voltar a “${originalName}”.`}
+          help={`O campo vazio restaura o nome original, “${originalName}”.`}
           value={draft}
           maxLength={40}
           autoComplete="off"

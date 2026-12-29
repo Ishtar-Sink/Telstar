@@ -1,10 +1,10 @@
-import { Badge, IconButton } from '@ishtar-sink/vega';
+import { IconButton, SelectField } from '@ishtar-sink/vega';
 import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { EqualizerPreset } from '../../shared/contract';
 import styles from './equalizer.module.css';
-import { filterPresets, GROUP_LABELS, PRESET_FILTERS, type PresetFilter } from './presets';
+import { PRESET_FILTERS, presetSections, type PresetFilter } from './presets';
 
 interface PresetLibraryProps {
   presets: EqualizerPreset[];
@@ -22,51 +22,61 @@ export function PresetLibrary({
   onRemove,
 }: PresetLibraryProps) {
   const [filter, setFilter] = useState(initialFilter);
-  const shown = filterPresets(presets, filter);
+  const list = useRef<HTMLDivElement>(null);
+  const sections = presetSections(presets, filter);
+
+  // A lista abre no ajuste em uso, que pode estar bem abaixo.
+  useEffect(() => {
+    const chosen = list.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (list.current && chosen) {
+      list.current.scrollTop = chosen.offsetTop - list.current.clientHeight / 2;
+    }
+  }, []);
 
   return (
-    <section className={styles.library} aria-label="Ajustes prontos">
+    <section className={`${styles.panel} ${styles.library}`} aria-label="Ajustes prontos">
       <div className={styles.libraryContent}>
-        <div className={styles.filters} role="group" aria-label="Categoria">
-          {PRESET_FILTERS.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              className={styles.chip}
-              aria-pressed={value === filter}
-              onClick={() => setFilter(value)}
-            >
-              {label}
-            </button>
+        <div className={styles.filter}>
+          <SelectField
+            label="Categoria"
+            options={PRESET_FILTERS}
+            value={filter}
+            onChange={(value) => {
+              setFilter(value as PresetFilter);
+              if (list.current) list.current.scrollTop = 0;
+            }}
+          />
+        </div>
+        <div ref={list} className={styles.presets}>
+          {sections.length === 0 ? <p className={styles.empty}>Nenhum ajuste salvo.</p> : null}
+          {sections.map(({ group, label, presets: items }) => (
+            <section key={group} aria-label={label}>
+              <h3 className={styles.groupTitle}>{label}</h3>
+              <ul className={styles.group}>
+                {items.map((preset) => (
+                  <li key={preset.id} className={styles.presetRow}>
+                    <button
+                      type="button"
+                      className={styles.preset}
+                      aria-pressed={preset.id === current}
+                      onClick={() => onApply(preset)}
+                    >
+                      {preset.name}
+                    </button>
+                    {group === 'custom' ? (
+                      <IconButton
+                        aria-label={`Excluir ${preset.name}`}
+                        title="Excluir"
+                        icon={<Trash2 size={16} />}
+                        onClick={() => onRemove(preset)}
+                      />
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
         </div>
-        {shown.length === 0 ? (
-          <p className={styles.empty}>Mexa nas faixas e salve: seu ajuste aparece aqui.</p>
-        ) : (
-          <ul className={styles.presets}>
-            {shown.map((preset) => (
-              <li key={preset.id} className={styles.presetRow}>
-                <button
-                  type="button"
-                  className={styles.preset}
-                  aria-pressed={preset.id === current}
-                  onClick={() => onApply(preset)}
-                >
-                  <span className={styles.presetName}>{preset.name}</span>
-                  <Badge tone="neutral">{GROUP_LABELS[preset.group]}</Badge>
-                </button>
-                {preset.group === 'custom' ? (
-                  <IconButton
-                    aria-label={`Excluir ${preset.name}`}
-                    title="Excluir"
-                    icon={<Trash2 size={16} />}
-                    onClick={() => onRemove(preset)}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </section>
   );

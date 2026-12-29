@@ -1,35 +1,75 @@
+/* A escala de ganho à esquerda; a de frequência embaixo, alinhada ao gráfico. */
 .root {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
-  gap: var(--s1);
-  min-height: calc(var(--space) * 45);
+  grid-template-rows: minmax(calc(var(--space) * 45), 1fr) auto auto;
+  grid-template-columns: calc(var(--space) * 7) minmax(0, 1fr);
+  column-gap: var(--s2);
+  row-gap: var(--s1);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
-.readout {
-  min-height: 1.4em;
-  color: var(--text-muted);
-  font-size: var(--font-size-sm);
-  font-variant-numeric: tabular-nums;
+.gains {
+  position: relative;
+}
+
+.gains > span {
+  position: absolute;
+  top: calc(var(--position) * 100%);
+  right: 0;
+  transform: translateY(-50%);
 }
 
 .plot {
   position: relative;
   display: flex;
-  flex: 1;
   border: calc(var(--space) / 4) solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
   cursor: crosshair;
   touch-action: none;
   user-select: none;
 }
 
-/* O meio: nem reforço, nem corte. */
-.plot::before {
+.gridLine {
   position: absolute;
-  inset: 50% 0 auto;
-  border-top: calc(var(--space) / 4) dashed var(--border);
-  content: '';
+  inset: calc(var(--position) * 100%) 0 auto;
+  border-top: calc(var(--space) / 4) solid var(--border);
+  pointer-events: none;
+}
+
+/* Nem reforço, nem corte. */
+.gridLine[data-zero] {
+  border-color: var(--text-faint);
+}
+
+/* No lado oposto ao do ponteiro, para não cobrir a faixa em ajuste. */
+.readout {
+  position: absolute;
+  z-index: 1;
+  top: var(--s2);
+  display: flex;
+  gap: var(--s2);
+  padding: var(--s1) var(--s2);
+  border: calc(var(--space) / 4) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--font-size-sm);
+  pointer-events: none;
+}
+
+.readout[data-side='left'] {
+  left: var(--s2);
+}
+
+.readout[data-side='right'] {
+  right: var(--s2);
+}
+
+.readout > strong {
+  color: var(--text);
 }
 
 .curve {
@@ -60,7 +100,7 @@
 
 .band:hover,
 .band:focus-within {
-  background: var(--surface-hover);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
 /* O gráfico cuida do ponteiro; o controle nativo fica para o teclado e o leitor de tela. */
@@ -91,11 +131,10 @@
   outline: calc(var(--space) / 2) solid var(--text);
 }
 
-.scale {
+.scale,
+.regions {
   display: flex;
-  padding: 0 calc(var(--space) / 4);
-  color: var(--text-muted);
-  font-size: var(--font-size-xs, var(--font-size-sm));
+  grid-column: 2;
 }
 
 .scale > span {
@@ -104,4 +143,15 @@
   justify-content: center;
   width: 0;
   white-space: nowrap;
+}
+
+.regions {
+  gap: var(--s1);
+}
+
+.regions > span {
+  flex-basis: 0;
+  border-top: calc(var(--space) / 4) solid var(--border-strong);
+  padding-top: var(--s1);
+  text-align: center;
 }

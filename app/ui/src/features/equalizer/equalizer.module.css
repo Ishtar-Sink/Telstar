@@ -20,8 +20,7 @@
   cursor: pointer;
 }
 
-.chip:hover,
-.preset:hover {
+.chip:hover {
   color: var(--text);
 }
 
@@ -37,17 +36,24 @@
   outline-offset: calc(var(--space) / -2);
 }
 
+.panel {
+  padding: var(--s4);
+  border: calc(var(--space) / 4) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
 /* A lista ocupa a altura que o editor deixar, e rola sozinha. */
 .columns {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(calc(var(--space) * 56), 2fr) 5fr;
-  gap: var(--s4);
-  min-height: calc(var(--space) * 90);
+  grid-template-columns: minmax(calc(var(--space) * 52), 1fr) 3fr;
+  gap: var(--s3);
 }
 
 .library {
   position: relative;
+  min-width: 0;
 }
 
 .libraryContent {
@@ -55,23 +61,42 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s1);
+/* Acima dos títulos fixos da lista, que cobririam as opções abertas. */
+.filter {
+  position: relative;
+  z-index: 2;
+  padding: var(--s3) var(--s3) var(--s2);
 }
 
 .presets {
+  position: relative;
   flex: 1;
   min-height: 0;
+  padding: 0 var(--s2) var(--s2);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.groupTitle {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0;
+  padding: var(--s2) var(--s2) var(--s1);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  letter-spacing: normal;
+  font-weight: var(--font-weight-semibold);
+}
+
+.group {
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
-  scrollbar-width: thin;
 }
 
 .presetRow {
@@ -80,37 +105,36 @@
 }
 
 .preset {
-  display: flex;
   flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
   min-width: 0;
-  min-height: calc(var(--space) * 9);
-  padding: 0 var(--s3);
+  min-height: calc(var(--space) * 8);
+  padding: 0 var(--s2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text);
   font: inherit;
+  font-size: var(--font-size-sm);
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.preset:hover {
+  background: var(--surface-hover);
 }
 
 .preset[aria-pressed='true'] {
   background: var(--surface-hover);
-  color: var(--text);
+  box-shadow: inset calc(var(--space) * 0.75) 0 var(--channel-color);
   font-weight: var(--font-weight-semibold);
-}
-
-.presetName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .empty {
   margin: 0;
+  padding: var(--s2);
   color: var(--text-muted);
   font-size: var(--font-size-sm);
 }
@@ -122,37 +146,25 @@
   min-width: 0;
 }
 
-.editorHeader {
+.curve {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.curveHeader {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  min-height: calc(var(--space) * 9);
 }
 
 .current {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   font-size: var(--font-size-lg);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.reset {
-  margin-left: auto;
-}
-
-.save {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s3);
-}
-
-.save > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Na linha do campo, e não na do rótulo. */
-.save > button {
-  margin-top: calc(var(--space) * 4.75);
 }

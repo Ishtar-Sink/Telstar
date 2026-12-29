@@ -9,12 +9,12 @@ import styles from './settings.module.css';
 import { useSettingsGroup } from './use-settings-group';
 
 const POSITIONS: { value: OverlayPosition; label: string }[] = [
-  { value: 'top-left', label: 'Em cima, à esquerda' },
-  { value: 'top-center', label: 'Em cima, no meio' },
-  { value: 'top-right', label: 'Em cima, à direita' },
-  { value: 'bottom-left', label: 'Embaixo, à esquerda' },
-  { value: 'bottom-center', label: 'Embaixo, no meio' },
-  { value: 'bottom-right', label: 'Embaixo, à direita' },
+  { value: 'top-left', label: 'Superior esquerda' },
+  { value: 'top-center', label: 'Superior central' },
+  { value: 'top-right', label: 'Superior direita' },
+  { value: 'bottom-left', label: 'Inferior esquerda' },
+  { value: 'bottom-center', label: 'Inferior central' },
+  { value: 'bottom-right', label: 'Inferior direita' },
 ];
 
 const DEFAULT_VOLUME_COLOR = '#e74856';
@@ -30,7 +30,7 @@ export function OverlaySettings({ overlay }: { overlay: Settings }) {
       <SettingsGroup title="Volume">
         <Switch
           label="Mostrar o volume na tela"
-          help="Aparece quando você mexe no volume pelo controlador."
+          help="Aparece ao alterar o volume pelo controlador."
           checked={settings.volumeEnabled}
           onCheckedChange={(volumeEnabled) => update({ volumeEnabled })}
         />
@@ -38,7 +38,7 @@ export function OverlaySettings({ overlay }: { overlay: Settings }) {
           <>
             <Switch
               label="Usar a cor de cada canal"
-              help="Desligue para escolher uma cor só."
+              help="Desativado, uma única cor vale para todos os canais."
               checked={settings.volumeColor === null}
               onCheckedChange={(perChannel) =>
                 update({ volumeColor: perChannel ? null : DEFAULT_VOLUME_COLOR })
@@ -46,7 +46,7 @@ export function OverlaySettings({ overlay }: { overlay: Settings }) {
             />
             <div className={settings.volumeColor === null ? undefined : styles.pair}>
               <SelectField
-                label="Lugar do volume"
+                label="Posição do volume"
                 options={POSITIONS}
                 value={settings.volumePosition}
                 onChange={(value) => update({ volumePosition: value as OverlayPosition })}
@@ -64,15 +64,15 @@ export function OverlaySettings({ overlay }: { overlay: Settings }) {
       </SettingsGroup>
       <SettingsGroup title="Microfone mudo">
         <Switch
-          label="Mostrar um ícone na tela"
-          help="Fica na tela enquanto o microfone estiver mudo."
+          label="Mostrar ícone na tela"
+          help="Permanece visível enquanto o microfone estiver mudo."
           checked={settings.microphoneEnabled}
           onCheckedChange={(microphoneEnabled) => update({ microphoneEnabled })}
         />
         {settings.microphoneEnabled ? (
           <div className={styles.pair}>
             <SelectField
-              label="Lugar do ícone"
+              label="Posição do ícone"
               options={POSITIONS}
               value={settings.microphonePosition}
               onChange={(value) => update({ microphonePosition: value as OverlayPosition })}
@@ -86,13 +86,13 @@ export function OverlaySettings({ overlay }: { overlay: Settings }) {
         ) : null}
         <Switch
           label="Tocar um som ao silenciar"
-          help="Só você ouve; ele não vai para a live."
+          help="Toca apenas na sua saída, fora da mixagem Live."
           checked={settings.cueEnabled}
           onCheckedChange={(cueEnabled) => update({ cueEnabled })}
         />
         {settings.cueEnabled ? (
           <RangeSetting
-            label="Volume desse som"
+            label="Volume do som"
             min={0}
             max={1}
             step={0.05}

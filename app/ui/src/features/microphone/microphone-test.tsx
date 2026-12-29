@@ -24,13 +24,13 @@ export function MicrophoneTest({ status, error, control }: MicrophoneTestProps) 
 
   return (
     <SettingsGroup
-      title="Testar"
-      help="Grave 8 segundos falando e digitando. Depois, mexa nos ajustes enquanto ouve. Só você escuta."
+      title="Teste do microfone"
+      help="Grava 8 segundos e reproduz em repetição na sua saída. Os ajustes acima são aplicados durante a reprodução."
     >
       {phase === 'idle' ? null : (
         <ProgressBar
           size="compact"
-          label={phase === 'recording' ? 'Gravando' : 'Tocando em repetição'}
+          label={phase === 'recording' ? 'Gravando' : 'Reproduzindo em repetição'}
           value={progress}
           max={1}
           valueText={percent(progress)}
@@ -38,7 +38,7 @@ export function MicrophoneTest({ status, error, control }: MicrophoneTestProps) 
       )}
       {phase === 'playing' ? (
         <SegmentedField
-          label="O que você ouve"
+          label="Versão"
           options={VERSIONS}
           value={status?.treated ? 'treated' : 'original'}
           onChange={(version) => control({ type: 'play', treated: version === 'treated' })}

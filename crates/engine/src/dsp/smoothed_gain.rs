@@ -24,6 +24,11 @@ impl SmoothedGain {
         }
     }
 
+    /// Já chegou a `gain` e não vai a lugar nenhum.
+    pub fn is_settled_at(&self, gain: f32) -> bool {
+        self.remaining == 0 && self.current == gain
+    }
+
     pub fn advance(&mut self) -> f32 {
         if self.remaining > 0 {
             self.remaining -= 1;

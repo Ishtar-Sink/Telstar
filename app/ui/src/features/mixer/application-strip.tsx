@@ -36,7 +36,14 @@ export function ApplicationStrip({
       color={channel.color}
       levels={channel.levels}
       locked={channel.locked}
-      menu={<ChannelMenu channel={channel} channels={channels} isDefault={isDefault} />}
+      menu={
+        <ChannelMenu
+          channel={channel}
+          channels={channels}
+          isDefault={isDefault}
+          onOpenSound={onOpenEqualizer}
+        />
+      }
       equalizer={<EqualizerButton channel={channel} onOpen={onOpenEqualizer} />}
       isDropTarget={isOver}
       {...dropHandlers}

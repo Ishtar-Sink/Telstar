@@ -10,7 +10,8 @@ const QUIT: &str = "quit";
 pub fn create(app: &App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, OPEN, "Abrir o Telstar", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, QUIT, "Sair e devolver o som às caixas", true, None::<&str>)?;
+    let quit =
+        MenuItem::with_id(app, QUIT, "Sair e restaurar a saída de áudio", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &separator, &quit])?;
 
     let mut tray = TrayIconBuilder::new()

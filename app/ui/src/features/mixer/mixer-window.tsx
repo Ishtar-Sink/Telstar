@@ -30,7 +30,7 @@ export function MixerWindow({ backend }: { backend: MixerBackend }) {
   const [section, setSection] = useState<SettingsSection>('devices');
   const [isAddingChannel, setAddingChannel] = useState(false);
 
-  if (!state) return <LoadingState label="Abrindo o mixer" />;
+  if (!state) return <LoadingState label="Carregando o mixer" />;
 
   const failures = readFailures(status);
   // Sem a lista de dispositivos, não dá para dizer que falta um cabo.

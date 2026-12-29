@@ -29,10 +29,11 @@ export interface Channel {
   /** Segura o volume; o mudo continua livre. */
   locked: boolean;
   equalizer: Equalizer;
+  /** Força do nivelador, de 0 (desligado) a 1. */
+  leveling: number;
 }
 
-/** Centro de cada faixa do equalizador, em Hz. */
-/** Terços de oitava, em Hz. */
+/** Centro de cada faixa do equalizador, em Hz, a cada terço de oitava. */
 export const BAND_FREQUENCIES = [
   20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
   2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
@@ -188,6 +189,7 @@ export type Command =
   | { type: 'cycleEqualizerPreset'; channel: string; presets: string[] }
   | { type: 'saveEqualizerPreset'; channel: string; name: string }
   | { type: 'removeEqualizerPreset'; preset: string }
+  | { type: 'setLeveling'; channel: string; strength: number }
   | { type: 'setDevice'; role: DeviceRole; device: string | null }
   | { type: 'setMicrophoneProcessing'; settings: MicrophoneProcessing }
   | { type: 'setOverlay'; settings: OverlaySettings }

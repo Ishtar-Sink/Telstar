@@ -55,8 +55,8 @@ export const DEMO_PRESETS: EqualizerPreset[] = [
   preset('footsteps', 'Passos', 'game', [-6, -5, -3, -1, 0, 1, 4, 5, 3, 0]),
   preset('immersive', 'Imersivo', 'game', [4, 4, 3, 0, -1, 0, 1, 2, 3, 3]),
   preset('rock', 'Rock', 'music', [4, 3, 1, -1, -1, 1, 2, 3, 3, 2]),
+  preset('synthwave', 'Synthwave', 'music', [4, 5, 3, 0, -1, 0, 1, 2, 4, 4]),
   preset('hip-hop', 'Hip-hop e trap', 'music', [6, 5, 2, 0, -1, 0, 1, 1, 2, 3]),
-  preset('sertanejo', 'Sertanejo', 'music', [1, 2, 2, 1, 0, 1, 3, 2, 2, 2]),
   preset('movies', 'Filmes', 'video', [4, 4, 2, 0, 0, 1, 2, 2, 2, 2]),
   preset('series', 'Séries', 'video', [1, 1, 0, -1, 0, 2, 3, 2, 1, 1]),
   preset('podcast', 'Podcast', 'video', [-8, -3, 1, 1, 0, 1, 3, 2, 0, -2]),
@@ -100,6 +100,7 @@ export function createDemoState(): MixerState {
     levels: mix,
     locked: false,
     equalizer: flatEqualizer(),
+    leveling: 0,
   });
   const media = levels(0.45, 0.4);
   media.stream.muted = true;
@@ -121,6 +122,7 @@ export function createDemoState(): MixerState {
         levels: microphone,
         locked: false,
         equalizer: flatEqualizer(),
+        leveling: 0,
       },
     ],
     defaultChannel: 'aux',

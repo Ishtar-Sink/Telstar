@@ -5,7 +5,7 @@ import { Strip } from './strip';
 export function MasterStrip({ levels }: { levels: MixLevels }) {
   return (
     <Strip target={MASTER} name="Geral" levels={levels}>
-      <p className={styles.note}>Ajuste final do som todo. Não mexe nos canais.</p>
+      <p className={styles.note}>Volume final, aplicado sobre a soma dos canais.</p>
     </Strip>
   );
 }

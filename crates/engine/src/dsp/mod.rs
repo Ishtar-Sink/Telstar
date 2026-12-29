@@ -5,6 +5,7 @@ pub mod cue;
 pub mod equalizer;
 pub mod fade_in;
 pub mod gate;
+pub mod leveler;
 pub mod limiter;
 pub mod resampler;
 pub mod smoothed_gain;

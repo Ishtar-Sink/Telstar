@@ -121,7 +121,7 @@ impl AudioEngine for WasapiEngine {
         });
         // Parar vale sempre: fechar a tela não pode dar erro.
         if !is_running && action != MicrophoneTestAction::Stop {
-            return Err(EngineError("Escolha um microfone que esteja funcionando.".into()));
+            return Err(EngineError("O microfone selecionado não está ativo.".into()));
         }
         self.shared.microphone_test.control(action);
         Ok(())

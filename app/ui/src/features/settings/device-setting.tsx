@@ -14,9 +14,9 @@ import styles from './settings.module.css';
 const NONE = '';
 
 const HEALTH: Record<StreamHealth, { label: string; tone: BadgeTone }> = {
-  unassigned: { label: 'Não escolhido', tone: 'neutral' },
-  running: { label: 'Funcionando', tone: 'success' },
-  failed: { label: 'Com problema', tone: 'danger' },
+  unassigned: { label: 'Não configurado', tone: 'neutral' },
+  running: { label: 'Ativo', tone: 'success' },
+  failed: { label: 'Com falha', tone: 'danger' },
 };
 
 /** Onde o outro lado do cabo é escolhido. */
@@ -46,7 +46,7 @@ export function DeviceSetting({ info, chosen, devices, status }: DeviceSettingPr
         help={[info.purpose, usageHint(role, selected, devices)].filter(Boolean).join(' ')}
         error={
           conflict
-            ? `“${conflict.title}” já usa este dispositivo. Escolha outro.`
+            ? `“${conflict.title}” já usa este dispositivo. Selecione outro.`
             : (status?.detail ?? undefined)
         }
         options={deviceOptions(info, selected, devices)}
@@ -76,5 +76,5 @@ function usageHint(role: DeviceRole, selected: string | null, devices: AudioDevi
   const place = CABLE_USERS[role];
   const device = devices.find((candidate) => candidate.id === selected);
   const output = device && cableOutputName(device.name);
-  return place && output ? `${place}, use “${output}”.` : null;
+  return place && output ? `${place}, selecione “${output}”.` : null;
 }

@@ -1,5 +1,15 @@
 import { ConfirmDialog, type MenuItem } from '@ishtar-sink/vega';
-import { ArrowLeft, ArrowRight, Ellipsis, Inbox, Lock, LockOpen, Pencil, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronsDownUp,
+  Ellipsis,
+  Inbox,
+  Lock,
+  LockOpen,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { useMixerActions } from '../../shared/backend-context';
@@ -13,10 +23,11 @@ interface ChannelMenuProps {
   channel: Channel;
   channels: Channel[];
   isDefault: boolean;
+  onOpenSound: () => void;
 }
 
 /** Tudo o que muda num canal, menos o nível do volume. */
-export function ChannelMenu({ channel, channels, isDefault }: ChannelMenuProps) {
+export function ChannelMenu({ channel, channels, isDefault, onOpenSound }: ChannelMenuProps) {
   const { execute } = useMixerActions();
   const [openDialog, setOpenDialog] = useState<'edit' | 'remove' | null>(null);
   const { id, name, color, locked } = channel;
@@ -48,6 +59,12 @@ export function ChannelMenu({ channel, channels, isDefault }: ChannelMenuProps) 
       icon: locked ? <LockOpen size={16} /> : <Lock size={16} />,
       onSelect: () => void execute({ type: 'setChannelLocked', id, locked: !locked }),
     },
+    {
+      id: 'leveling',
+      label: 'Nivelar volume…',
+      icon: <ChevronsDownUp size={16} />,
+      onSelect: onOpenSound,
+    },
     ...moveItem(-1),
     ...moveItem(1),
   ];
@@ -56,7 +73,7 @@ export function ChannelMenu({ channel, channels, isDefault }: ChannelMenuProps) 
     items.push(
       {
         id: 'default',
-        label: 'Receber programas novos aqui',
+        label: 'Definir como canal padrão',
         icon: <Inbox size={16} />,
         onSelect: () => void execute({ type: 'setDefaultChannel', id }),
       },
@@ -95,7 +112,7 @@ export function ChannelMenu({ channel, channels, isDefault }: ChannelMenuProps) 
       <ConfirmDialog
         open={openDialog === 'remove'}
         title={`Remover ${name}?`}
-        description="Os programas deste canal passam para o canal que recebe programas novos."
+        description="Os programas deste canal serão movidos para o canal padrão."
         confirmLabel="Remover"
         onCancel={close}
         onConfirm={() => {

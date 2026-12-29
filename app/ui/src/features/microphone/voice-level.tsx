@@ -21,9 +21,9 @@ export function VoiceLevel({ level, isOpen, thresholdDb }: VoiceLevelProps) {
   return (
     <div className={styles.voice}>
       <div className={styles.voiceHeader}>
-        <span>Sua voz agora</span>
+        <span>Nível da voz</span>
         <span data-open={isOpen || undefined} className={styles.gateState}>
-          {isOpen ? 'Passando' : 'Silenciada'}
+          {isOpen ? 'Aberto' : 'Fechado'}
         </span>
       </div>
       <div

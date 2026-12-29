@@ -26,7 +26,7 @@ describe('redução de ruído', () => {
   it('muda o tipo e a força sem mexer no resto', async () => {
     const { commands, user } = await openMicrophone();
     await user.click(screen.getByRole('radio', { name: 'Avançada' }));
-    fireEvent.change(screen.getByRole('slider', { name: 'Força' }), { target: { value: '0.5' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Intensidade' }), { target: { value: '0.5' } });
     await waitFor(() => expect(commands).toHaveLength(2));
     expect(commands[1]).toEqual({
       type: 'setMicrophoneProcessing',
@@ -56,8 +56,8 @@ describe('redução de ruído', () => {
   });
 
   it('explica por que não deu para gravar', async () => {
-    const { user } = await openMicrophone('Escolha um microfone que esteja funcionando.');
+    const { user } = await openMicrophone('O microfone selecionado não está ativo.');
     await user.click(screen.getByRole('button', { name: 'Gravar' }));
-    expect(await screen.findByText('Escolha um microfone que esteja funcionando.')).toBeVisible();
+    expect(await screen.findByText('O microfone selecionado não está ativo.')).toBeVisible();
   });
 });

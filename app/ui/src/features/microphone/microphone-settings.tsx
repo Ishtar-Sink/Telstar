@@ -17,8 +17,8 @@ const MODELS = [
   { value: 'advanced', label: 'Avançada' },
 ];
 const MODEL_HELP: Record<SuppressionModel, string> = {
-  light: 'Gasta pouco e quase não atrasa a voz.',
-  advanced: 'Tira muito mais ruído. Usa mais processador e atrasa a voz em 0,05 s.',
+  light: 'Baixo uso de processador. Atraso de 10 ms na voz.',
+  advanced: 'Remove mais ruído, com maior uso de processador. Atraso de 50 ms na voz.',
 };
 
 /** Os ajustes da voz e, embaixo, o teste deles. */
@@ -30,8 +30,8 @@ export function MicrophoneSettings({ microphone }: { microphone: MicrophoneProce
     <div className={settingsStyles.section}>
       <SettingsGroup title="Redução de ruído">
         <Switch
-          label="Tirar o ruído da sua voz"
-          help="Teclado, ventilador e chiado."
+          label="Reduzir ruído"
+          help="Atenua sons de fundo, como teclado, ventilador e chiado."
           checked={settings.noiseSuppression}
           onCheckedChange={(noiseSuppression) => update({ noiseSuppression })}
         />
@@ -45,8 +45,8 @@ export function MicrophoneSettings({ microphone }: { microphone: MicrophoneProce
               onChange={(model) => update({ suppressionModel: model as SuppressionModel })}
             />
             <RangeSetting
-              label="Força"
-              help="Se a voz soar abafada ou cortada, diminua."
+              label="Intensidade"
+              help="Valores altos removem mais ruído, mas podem abafar ou cortar a voz."
               min={MIN_STRENGTH}
               max={1}
               step={0.05}
@@ -60,15 +60,15 @@ export function MicrophoneSettings({ microphone }: { microphone: MicrophoneProce
       <SettingsGroup title="Silêncio entre falas">
         <Switch
           label="Silenciar entre falas"
-          help="Fecha o microfone quando você não está falando."
+          help="Fecha o microfone quando o nível da voz fica abaixo do limiar (noise gate)."
           checked={settings.gateEnabled}
           onCheckedChange={(gateEnabled) => update({ gateEnabled })}
         />
         {settings.gateEnabled ? (
           <>
             <RangeSetting
-              label="Abrir o microfone a partir de"
-              help="Deixe a marca acima do ruído e abaixo da sua voz."
+              label="Limiar de abertura"
+              help="Ajuste para um nível acima do ruído de fundo e abaixo da voz."
               min={LEVEL_RANGE_DB.min}
               max={LEVEL_RANGE_DB.max}
               step={1}

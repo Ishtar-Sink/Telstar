@@ -8,6 +8,6 @@ interface MixTexts {
 }
 
 export const MIX_TEXTS: Record<Mix, MixTexts> = {
-  monitor: { title: 'Você', suffix: 'para você', hint: 'O que você ouve' },
-  stream: { title: 'Live', suffix: 'na live', hint: 'O que a live ouve' },
+  monitor: { title: 'Você', suffix: 'para você', hint: 'Mixagem da sua saída' },
+  stream: { title: 'Live', suffix: 'na live', hint: 'Mixagem da transmissão' },
 };

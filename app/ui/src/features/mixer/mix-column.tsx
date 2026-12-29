@@ -47,7 +47,7 @@ export function MixColumn({ target, name, mix, level, locked }: MixColumnProps) 
         className={styles.mute}
         aria-pressed={muted.value}
         aria-label={`Silenciar ${label}`}
-        title={muted.value ? 'Ligar o som' : 'Silenciar'}
+        title={muted.value ? 'Reativar o som' : 'Silenciar'}
         onClick={() => muted.change(!muted.latest())}
       >
         {muted.value ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}

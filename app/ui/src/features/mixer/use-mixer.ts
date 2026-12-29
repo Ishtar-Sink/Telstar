@@ -47,7 +47,7 @@ export function useMixer(backend: MixerBackend): Mixer {
   const refreshDevices = useCallback(() => {
     backend.getDevices().then(
       (next) => setDevices(keepIfEqual<AudioDevice[] | null>(next)),
-      (reason) => setError({ message: `Não deu para listar os dispositivos: ${describeError(reason)}` }),
+      (reason) => setError({ message: `Não foi possível listar os dispositivos: ${describeError(reason)}` }),
     );
   }, [backend]);
 
@@ -60,7 +60,7 @@ export function useMixer(backend: MixerBackend): Mixer {
 
   useEffect(() => {
     backend.getEqualizerPresets().then(setBuiltInPresets, (reason) =>
-      setError({ message: `Não deu para listar os ajustes: ${describeError(reason)}` }),
+      setError({ message: `Não foi possível listar os ajustes: ${describeError(reason)}` }),
     );
   }, [backend]);
   const ownPresets = state?.equalizerPresets;
@@ -94,7 +94,7 @@ export function useMixer(backend: MixerBackend): Mixer {
         try {
           await backend.execute(command);
         } catch (reason) {
-          setError({ message: `A mudança não foi aplicada: ${describeError(reason)}` });
+          setError({ message: `Alteração não aplicada: ${describeError(reason)}` });
         }
       },
     }),
