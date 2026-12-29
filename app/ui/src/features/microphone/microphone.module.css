@@ -1,0 +1,92 @@
+/* O teste ao lado dos ajustes: dá para ouvir e mexer sem rolar. */
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: var(--s8, calc(var(--space) * 8));
+  padding-top: var(--s2);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.voice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.voiceHeader {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.gateState[data-open] {
+  color: var(--text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.voiceTrack {
+  position: relative;
+  height: calc(var(--space) * 2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-hover);
+}
+
+.voiceFill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: calc(var(--level) * 100%);
+  border-radius: inherit;
+  background: var(--text-faint);
+  transition: width 90ms linear;
+}
+
+.voiceTrack[data-open] .voiceFill {
+  background: var(--success);
+}
+
+/* A marca passa da barra para ser vista também sobre ela. */
+.threshold {
+  position: absolute;
+  inset-block: calc(var(--space) * -1);
+  left: calc(var(--threshold) * 100%);
+  width: calc(var(--space) / 2);
+  background: var(--text);
+}
+
+.test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: calc(var(--space) / 4) solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.testTitle,
+.testHelp {
+  margin: 0;
+}
+
+.testTitle {
+  font-size: var(--font-size-base);
+}
+
+.testHelp {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.testActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}

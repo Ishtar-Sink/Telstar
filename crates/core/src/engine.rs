@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::{ChannelId, DeviceId, DeviceRole, MixerState};
+use crate::{
+    ChannelId, DeviceId, DeviceRole, MicrophoneTestAction, MicrophoneTestStatus, MixerState,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,4 +107,10 @@ pub trait AudioEngine: Send + Sync {
 
     /// Toca o som de mudo só na mixagem do usuário; `volume` de 0 a 1.
     fn play_cue(&self, cue: MuteCue, volume: f32);
+
+    /// O teste não faz parte do estado do mixer: nada dele é gravado em disco.
+    fn microphone_test(&self) -> MicrophoneTestStatus;
+
+    /// Falha se não há microfone funcionando.
+    fn control_microphone_test(&self, action: MicrophoneTestAction) -> Result<(), EngineError>;
 }

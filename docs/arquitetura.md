@@ -53,7 +53,7 @@ Mudanças de nível vindas da API mostram a sobreposição; as feitas na própri
 
 ## Interface e Tauri
 
-Comandos (`invoke`): `get_state`, `get_devices`, `get_applications`, `get_status`, `get_meters`, `get_equalizer_presets` e `execute` (com `{command}`; devolve o estado novo).
+Comandos (`invoke`): `get_state`, `get_devices`, `get_applications`, `get_status`, `get_meters`, `get_equalizer_presets`, `get_microphone_test`, `control_microphone_test` (com `{action}`) e `execute` (com `{command}`; devolve o estado novo).
 
 Eventos: `mixer://state` (`MixerState`), `mixer://level-feedback` (`LevelFeedback`).
 
@@ -62,6 +62,14 @@ Janelas: `main`; `overlay-volume` e `overlay-microphone`, transparentes, sempre 
 ## Canal bloqueado
 
 Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados com 422. O mudo e o geral continuam agindo sobre ele. O bloqueio muda por `setChannelLocked`.
+
+## Voz e teste do microfone
+
+- A redução de ruído (RNNoise) devolve a voz limpa. A força decide quanto do som original volta: `resto = (1 - força)²`.
+- O teste grava até 8 s do microfone **cru** e toca em repetição, passando pelos ajustes atuais. A gravação fica só na memória e some ao trocar de microfone ou fechar o app.
+- A gravação toca só na mixagem `monitor`, mesmo com o microfone mudo nas caixas. A voz ao vivo segue normal para a live e para as chamadas.
+- `TestDeck` (`crates/engine/src/microphone_test.rs`) roda na linha do microfone. O teste não faz parte do `MixerState` nem da API local: a tela usa `get_microphone_test` e `control_microphone_test`.
+- Um teste esquecido para sozinho depois de 2 minutos.
 
 ## Equalizador
 

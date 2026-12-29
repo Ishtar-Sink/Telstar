@@ -6,8 +6,8 @@ use std::{
 };
 
 use telstar_core::{
-    AudioDevice, AudioEngine, Command, DeviceDirection, DeviceRole, MixSelection, MixerState,
-    StreamHealth, MASTER,
+    AudioDevice, AudioEngine, Command, DeviceDirection, DeviceRole, MicrophoneTestAction,
+    MicrophoneTestPhase, MixSelection, MixerState, StreamHealth, MASTER,
 };
 use telstar_engine::{LinkDiagnostics, WasapiEngine};
 
@@ -59,6 +59,10 @@ pub fn run(sink: &str, output: &str, microphone: Option<&str>) -> Result<(), Box
         std::thread::sleep(Duration::from_millis(5));
     }
     println!("motor: audível {} ms depois do pedido", opened_at.elapsed().as_millis());
+
+    if microphone.is_some() {
+        check_microphone_test(&engine)?;
+    }
 
     let (closed, stdin_closed) = mpsc::channel();
     std::thread::spawn(move || {
@@ -126,6 +130,29 @@ fn find(
         .find(|device| device.direction == direction && device.name.contains(name))
         .cloned()
         .ok_or_else(|| format!("dispositivo não encontrado: {name}").into())
+}
+
+/// Grava um segundo e para. Não toca a gravação: ela sairia no volume do geral, audível.
+fn check_microphone_test(engine: &WasapiEngine) -> Result<(), Box<dyn Error>> {
+    let opened_at = Instant::now();
+    while engine.control_microphone_test(MicrophoneTestAction::Record).is_err() {
+        if opened_at.elapsed() > Duration::from_secs(5) {
+            return Err("o microfone não abriu".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    let recording = engine.microphone_test();
+    engine.control_microphone_test(MicrophoneTestAction::Stop)?;
+    std::thread::sleep(Duration::from_millis(200));
+    let stopped = engine.microphone_test();
+    println!("motor: teste do microfone {recording:?} e depois {stopped:?}");
+    // Um segundo é um oitavo da gravação.
+    let is_right = recording.phase == MicrophoneTestPhase::Recording
+        && (0.09..0.16).contains(&recording.progress)
+        && stopped.phase == MicrophoneTestPhase::Idle
+        && stopped.has_recording;
+    is_right.then_some(()).ok_or_else(|| "o teste do microfone não gravou".into())
 }
 
 /// Uma falha precisa aparecer com explicação, e não virar silêncio.

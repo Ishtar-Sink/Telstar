@@ -4,7 +4,7 @@ use tauri::ipc::Invoke;
 use tauri::{AppHandle, State};
 use telstar_core::{
     built_in_presets, AudioApplication, AudioDevice, Command, EngineStatus, EqualizerPreset,
-    Meters, MixerState,
+    Meters, MicrophoneTestAction, MicrophoneTestStatus, MixerState,
 };
 use telstar_service::{CommandOrigin, MixerService};
 
@@ -20,6 +20,8 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         get_status,
         get_meters,
         get_equalizer_presets,
+        get_microphone_test,
+        control_microphone_test,
         execute,
         hide_volume_overlay
     ]
@@ -54,6 +56,16 @@ fn get_meters(service: Service) -> Meters {
 #[tauri::command]
 fn get_equalizer_presets() -> Vec<EqualizerPreset> {
     built_in_presets()
+}
+
+#[tauri::command]
+fn get_microphone_test(service: Service) -> MicrophoneTestStatus {
+    service.engine().microphone_test()
+}
+
+#[tauri::command]
+fn control_microphone_test(service: Service, action: MicrophoneTestAction) -> Result<(), String> {
+    service.engine().control_microphone_test(action).map_err(|error| error.to_string())
 }
 
 #[tauri::command]

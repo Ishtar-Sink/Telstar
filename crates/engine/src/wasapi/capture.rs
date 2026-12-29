@@ -18,6 +18,7 @@ use crate::{
     capture_plan::ProcessId,
     frame::{milliseconds, sanitize, Frame, SILENCE},
     microphone::{MicrophoneChain, MicrophoneSettings},
+    microphone_test::{MicrophoneTest, TestDeck},
 };
 
 const MAX_PACKET: usize = milliseconds(500);
@@ -42,13 +43,20 @@ pub fn run_process(
 pub fn run_microphone(
     device_id: &str,
     settings: Arc<MicrophoneSettings>,
+    test: Arc<MicrophoneTest>,
     mut feed: SourceFeed,
+    mut test_feed: SourceFeed,
     context: &WorkerContext,
 ) -> Result<(), StreamError> {
     let client = devices::open(device_id)?.get_iaudioclient()?;
-    let mut chain = MicrophoneChain::new(settings);
+    let mut chain = MicrophoneChain::new(settings.clone());
+    let mut deck = TestDeck::new(test, settings);
     read_packets(client, None, Some(MICROPHONE_STALL_LIMIT), context, |packet, has_gap| {
-        chain.process(packet, |block| feed.write(block));
+        chain.process(packet, |block| {
+            feed.write(&block.frames);
+            deck.observe_live(block);
+        });
+        deck.process(packet, |frames| test_feed.write(frames));
         if has_gap {
             feed.record_gap();
         }

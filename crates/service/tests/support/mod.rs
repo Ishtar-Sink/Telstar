@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex};
 
 use telstar_core::{
     AudioApplication, AudioDevice, AudioEngine, DeviceDirection, DeviceRole, EngineError,
-    EngineStatus, Meters, MixerState, MuteCue, StreamHealth, StreamStatus,
+    EngineStatus, Meters, MicrophoneTestAction, MicrophoneTestStatus, MixerState, MuteCue,
+    StreamHealth, StreamStatus,
 };
 use telstar_service::{MixerService, StateStore};
 use tempfile::TempDir;
@@ -53,6 +54,14 @@ impl AudioEngine for FakeEngine {
 
     fn play_cue(&self, cue: MuteCue, volume: f32) {
         self.cues.lock().unwrap().push((cue, volume));
+    }
+
+    fn microphone_test(&self) -> MicrophoneTestStatus {
+        MicrophoneTestStatus::default()
+    }
+
+    fn control_microphone_test(&self, _action: MicrophoneTestAction) -> Result<(), EngineError> {
+        Ok(())
     }
 }
 

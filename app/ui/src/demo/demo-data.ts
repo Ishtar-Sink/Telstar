@@ -107,7 +107,12 @@ export function createDemoState(): MixerState {
     applicationNames: {},
     equalizerPresets: [],
     devices: { ...CONFIGURED_DEVICES },
-    microphone: { noiseSuppression: true, gateEnabled: false, gateThresholdDb: -45 },
+    microphone: {
+      noiseSuppression: true,
+      suppressionStrength: 1,
+      gateEnabled: false,
+      gateThresholdDb: -45,
+    },
     overlay: {
       volumeEnabled: true,
       volumePosition: 'top-right',

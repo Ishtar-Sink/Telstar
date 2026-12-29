@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use telstar_core::{
     AudioApplication, AudioDevice, AudioEngine, DeviceDirection, EngineError, EngineStatus, Meters,
-    MixerState, MuteCue,
+    MicrophoneTestAction, MicrophoneTestStatus, MixerState, MuteCue,
 };
 use telstar_service::{api, MixerService, ServiceEvent, StateStore};
 
@@ -44,6 +44,14 @@ impl AudioEngine for SilentEngine {
 
     fn play_cue(&self, cue: MuteCue, _volume: f32) {
         println!("som de mudo: {cue:?}");
+    }
+
+    fn microphone_test(&self) -> MicrophoneTestStatus {
+        MicrophoneTestStatus::default()
+    }
+
+    fn control_microphone_test(&self, _action: MicrophoneTestAction) -> Result<(), EngineError> {
+        Ok(())
     }
 }
 

@@ -248,6 +248,8 @@ impl MixerState {
             Command::SetDevice { role, device } => self.devices.set(role, device),
             Command::SetMicrophoneProcessing { mut settings } => {
                 settings.gate_threshold_db = within(settings.gate_threshold_db, GATE_RANGE_DB)?;
+                settings.suppression_strength =
+                    within(settings.suppression_strength, SLIDER_RANGE)?;
                 self.microphone = settings;
             }
             Command::SetOverlay { mut settings } => {
@@ -673,6 +675,17 @@ mod tests {
 
         state.apply(Command::RemoveChannel { id: "media".into() }).unwrap();
         assert_eq!(state.channel_for("zen.exe"), "aux");
+    }
+
+    #[test]
+    fn the_suppression_strength_stays_in_range() {
+        let mut state = MixerState::default();
+        let with_strength = |suppression_strength| Command::SetMicrophoneProcessing {
+            settings: MicrophoneProcessing { suppression_strength, ..Default::default() },
+        };
+        state.apply(with_strength(1.7)).unwrap();
+        assert_eq!(state.microphone.suppression_strength, 1.0);
+        assert_eq!(state.apply(with_strength(f32::NAN)), Err(CommandError::InvalidNumber));
     }
 
     #[test]

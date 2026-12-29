@@ -1,18 +1,26 @@
 import { Switch } from '@ishtar-sink/vega';
+import { AudioLines } from 'lucide-react';
 
 import type { Channel, MicrophoneProcessing } from '../../shared/contract';
 import { ChannelMenu } from '../channels/channel-menu';
-import { useMicrophoneProcessing } from '../settings/use-microphone-processing';
 import { EqualizerButton } from '../equalizer/equalizer-button';
+import { useMicrophoneProcessing } from '../microphone/use-microphone-processing';
+import styles from './microphone-strip.module.css';
 import { Strip } from './strip';
 
 interface MicrophoneStripProps {
   channel: Channel;
   channels: Channel[];
   processing: MicrophoneProcessing;
+  onOpenSettings: () => void;
 }
 
-export function MicrophoneStrip({ channel, channels, processing }: MicrophoneStripProps) {
+export function MicrophoneStrip({
+  channel,
+  channels,
+  processing,
+  onOpenSettings,
+}: MicrophoneStripProps) {
   const { settings, update } = useMicrophoneProcessing(processing);
 
   return (
@@ -35,6 +43,10 @@ export function MicrophoneStrip({ channel, channels, processing }: MicrophoneStr
         checked={settings.gateEnabled}
         onCheckedChange={(gateEnabled) => update({ gateEnabled })}
       />
+      <button type="button" className={styles.adjust} onClick={onOpenSettings}>
+        <AudioLines size={16} aria-hidden="true" />
+        Ajustar e testar
+      </button>
     </Strip>
   );
 }

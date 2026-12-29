@@ -1,21 +1,45 @@
-.dialog {
-  width: calc(var(--space) * 140);
-}
-
-/* Altura fixa: trocar de seção não faz o diálogo pular. */
-.section {
-  box-sizing: border-box;
+.screen {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
-  height: min(calc(var(--space) * 90), calc(100vh - var(--space) * 65));
-  padding: var(--s1) var(--s3) var(--s1) var(--s1);
+  height: 100vh;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s4);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  outline: none;
+}
+
+/* A folga da rolagem fica reservada: trocar de seção não desloca a tela. */
+.content {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--s4) var(--s6);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
 
-.section > * {
-  flex: none;
+.content > * {
+  max-width: calc(var(--space) * 240);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  max-width: calc(var(--space) * 150);
+  padding-top: var(--s2);
 }
 
 .device {

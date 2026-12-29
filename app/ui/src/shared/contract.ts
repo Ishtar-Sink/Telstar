@@ -56,8 +56,28 @@ export type Devices = Record<DeviceRole, string | null>;
 
 export interface MicrophoneProcessing {
   noiseSuppression: boolean;
+  /** De 0 a 1. */
+  suppressionStrength: number;
   gateEnabled: boolean;
   gateThresholdDb: number;
+}
+
+export type MicrophoneTestAction =
+  | { type: 'record' }
+  /** Com a gravação já tocando, só troca entre a tratada e a original. */
+  | { type: 'play'; treated: boolean }
+  | { type: 'stop' };
+
+export interface MicrophoneTestStatus {
+  phase: 'idle' | 'recording' | 'playing';
+  treated: boolean;
+  hasRecording: boolean;
+  /** Quanto já foi gravado ou tocado, de 0 a 1. */
+  progress: number;
+  /** Pico da voz desde a última leitura, linear, depois da redução de ruído. */
+  voiceLevel: number;
+  /** A voz está passando. */
+  isOpen: boolean;
 }
 
 export type OverlayPosition =

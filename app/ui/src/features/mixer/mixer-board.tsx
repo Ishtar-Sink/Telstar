@@ -11,10 +11,11 @@ import styles from './mixer-board.module.css';
 interface MixerBoardProps {
   state: MixerState;
   applications: AudioApplication[];
+  onOpenMicrophone: () => void;
 }
 
 /** Geral, canais de programas e microfone, em três grupos separados. */
-export function MixerBoard({ state, applications }: MixerBoardProps) {
+export function MixerBoard({ state, applications, onOpenMicrophone }: MixerBoardProps) {
   const groups = useMemo(() => groupApplications(applications, state), [applications, state]);
   const { channels, defaultChannel } = state;
 
@@ -38,6 +39,7 @@ export function MixerBoard({ state, applications }: MixerBoardProps) {
           channel={channel}
           channels={channels}
           processing={state.microphone}
+          onOpenSettings={onOpenMicrophone}
         />
       ))}
     </div>

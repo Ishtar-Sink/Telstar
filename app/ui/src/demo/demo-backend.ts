@@ -18,6 +18,7 @@ import {
   DEVICE_ROLES,
   NO_DEVICES,
 } from './demo-data';
+import { createDemoMicrophoneTest } from './demo-microphone-test';
 
 const SCENARIOS = ['ready', 'first-run', 'unconfigured', 'failure', 'muted', 'many'] as const;
 export type DemoScenario = (typeof SCENARIOS)[number];
@@ -42,6 +43,7 @@ export function createDemoBackend({
 }: DemoOptions = {}): MixerBackend {
   let state = scenarioState(scenario);
   const devices = scenarioDevices(scenario);
+  const microphoneTest = createDemoMicrophoneTest();
   const stateListeners = new Set<(state: MixerState) => void>();
   const latency = () => new Promise((resolve) => setTimeout(resolve, latencyMs));
 
@@ -52,6 +54,8 @@ export function createDemoBackend({
     getStatus: async () => demoStatus(state, scenario),
     getMeters: async () => demoMeters(state, performance.now() / 1000),
     getEqualizerPresets: async () => DEMO_PRESETS,
+    getMicrophoneTest: async () => microphoneTest.status(),
+    controlMicrophoneTest: async (action) => microphoneTest.control(action),
     async execute(command) {
       await latency();
       state = applyCommand(state, command);

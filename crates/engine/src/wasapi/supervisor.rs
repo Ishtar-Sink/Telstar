@@ -143,9 +143,11 @@ impl Supervisor {
         self.closing.extend(slot.assign(devices.microphone.as_ref()));
         slot.maintain(now, |device| {
             let feed = self.graph.add_source(&self.shared, &SourceKind::Microphone);
+            let test_feed = self.graph.add_source(&self.shared, &SourceKind::MicrophoneTest);
             let settings = self.shared.microphone.clone();
+            let test = self.shared.microphone_test.clone();
             Worker::spawn("telstar-microphone", move |context| {
-                capture::run_microphone(&device, settings, feed, context)
+                capture::run_microphone(&device, settings, test, feed, test_feed, context)
             })
         });
         self.shared.status.set(DeviceRole::Microphone, slot.role_state());

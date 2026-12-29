@@ -1,0 +1,28 @@
+.adjust {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.adjust:hover {
+  text-decoration: underline;
+}
+
+.adjust:focus-visible {
+  outline: calc(var(--space) / 2) solid var(--primary);
+}
+
+/* Na janela baixa não cabe; a engrenagem leva à mesma tela. */
+@media (max-height: 600px) {
+  .adjust {
+    display: none;
+  }
+}

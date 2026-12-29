@@ -7,7 +7,7 @@ import { ChannelDialog } from '../channels/channel-dialog';
 import { suggestColor } from '../channels/new-channel-color';
 import { EqualizerPresetsContext } from '../equalizer/presets';
 import { MeterProvider } from '../meters/meter-context';
-import { SettingsDialog, type SettingsSection } from '../settings/settings-dialog';
+import { SettingsScreen, type SettingsSection } from '../settings/settings-screen';
 import { FailureBanner } from '../setup/failure-banner';
 import { SetupBanner } from '../setup/setup-banner';
 import { isAudible, readFailures, readSetup } from '../setup/setup-progress';
@@ -22,60 +22,67 @@ export function MixerWindow({ backend }: { backend: MixerBackend }) {
     useMixer(backend);
   const theme = useTheme();
   const [section, setSection] = useState<SettingsSection>('devices');
-  const [openDialog, setOpenDialog] = useState<'settings' | 'new-channel' | null>(null);
+  const [screen, setScreen] = useState<'mixer' | 'settings'>('mixer');
+  const [isAddingChannel, setAddingChannel] = useState(false);
 
   if (!state) return <LoadingState label="Abrindo o mixer" />;
 
   const failures = readFailures(status);
   // Sem a lista de dispositivos, não dá para dizer que falta um cabo.
   const setup = devices ? readSetup(devices, state.devices) : null;
-  const openDevices = () => {
-    setSection('devices');
-    setOpenDialog('settings');
+  const openSettings = (next: SettingsSection) => {
+    setSection(next);
+    setScreen('settings');
   };
+  const openDevices = () => openSettings('devices');
 
   return (
     <MixerActionsContext value={actions}>
       <MeterProvider backend={backend}>
-        <div className={styles.root}>
-          <TopBar
-            isRunning={isAudible(status)}
-            onAddChannel={() => setOpenDialog('new-channel')}
-            onOpenSettings={() => setOpenDialog('settings')}
-          />
-          <main className={styles.main}>
-            <div className={styles.banners}>
-              {failures.length > 0 ? (
-                <FailureBanner failures={failures} onOpenDevices={openDevices} />
-              ) : null}
-              {setup && !setup.isComplete ? (
-                <SetupBanner progress={setup} onOpenDevices={openDevices} />
-              ) : null}
-            </div>
-            <EqualizerPresetsContext value={presets}>
-              <MixerBoard state={state} applications={applications} />
-            </EqualizerPresetsContext>
-          </main>
-        </div>
-        {openDialog === 'settings' ? (
-          <SettingsDialog
+        {screen === 'settings' ? (
+          <SettingsScreen
             section={section}
             onSectionChange={setSection}
-            onClose={() => setOpenDialog(null)}
+            onBack={() => setScreen('mixer')}
             state={state}
             devices={devices ?? []}
             status={status}
             theme={theme}
             refreshDevices={refreshDevices}
           />
-        ) : null}
-        {openDialog === 'new-channel' ? (
+        ) : (
+          <div className={styles.root}>
+            <TopBar
+              isRunning={isAudible(status)}
+              onAddChannel={() => setAddingChannel(true)}
+              onOpenSettings={() => setScreen('settings')}
+            />
+            <main className={styles.main}>
+              <div className={styles.banners}>
+                {failures.length > 0 ? (
+                  <FailureBanner failures={failures} onOpenDevices={openDevices} />
+                ) : null}
+                {setup && !setup.isComplete ? (
+                  <SetupBanner progress={setup} onOpenDevices={openDevices} />
+                ) : null}
+              </div>
+              <EqualizerPresetsContext value={presets}>
+                <MixerBoard
+                  state={state}
+                  applications={applications}
+                  onOpenMicrophone={() => openSettings('microphone')}
+                />
+              </EqualizerPresetsContext>
+            </main>
+          </div>
+        )}
+        {isAddingChannel ? (
           <ChannelDialog
             title="Novo canal"
             confirmLabel="Adicionar"
             initial={{ name: '', color: suggestColor(state.channels) }}
             onConfirm={(draft) => void actions.execute({ type: 'addChannel', ...draft })}
-            onClose={() => setOpenDialog(null)}
+            onClose={() => setAddingChannel(false)}
           />
         ) : null}
         <ToastRegion>{error ? <Toast tone="danger">{error}</Toast> : null}</ToastRegion>

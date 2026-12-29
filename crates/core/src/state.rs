@@ -98,6 +98,8 @@ impl Devices {
 #[serde(rename_all = "camelCase", default)]
 pub struct MicrophoneProcessing {
     pub noise_suppression: bool,
+    /// De 0 (quase nada) a 1 (tira tudo o que não é voz).
+    pub suppression_strength: f32,
     pub gate_enabled: bool,
     /// Abaixo deste nível, em dBFS, o gate fecha.
     pub gate_threshold_db: f32,
@@ -105,7 +107,12 @@ pub struct MicrophoneProcessing {
 
 impl Default for MicrophoneProcessing {
     fn default() -> Self {
-        Self { noise_suppression: true, gate_enabled: false, gate_threshold_db: -45.0 }
+        Self {
+            noise_suppression: true,
+            suppression_strength: 1.0,
+            gate_enabled: false,
+            gate_threshold_db: -45.0,
+        }
     }
 }
 

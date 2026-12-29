@@ -22,14 +22,16 @@ use std::{
 };
 
 use telstar_core::{
-    AudioApplication, AudioDevice, AudioEngine, EngineError, EngineStatus, Meters,
-    MicrophoneProcessing, MixerState, MuteCue,
+    AudioApplication, AudioDevice, AudioEngine, DeviceRole, EngineError, EngineStatus, Meters,
+    MicrophoneProcessing, MicrophoneTestAction, MicrophoneTestStatus, MixerState, MuteCue,
+    StreamHealth,
 };
 
 pub use self::graph::{Diagnostics, LinkDiagnostics};
 use self::{graph::Graph, supervisor::Supervisor};
 use crate::{
-    dsp::cue::CueTrigger, microphone::MicrophoneSettings, routing::Routing, status::StatusBoard,
+    dsp::cue::CueTrigger, microphone::MicrophoneSettings, microphone_test::MicrophoneTest,
+    routing::Routing, status::StatusBoard,
 };
 
 /// O que a porta pública e o supervisor dividem.
@@ -38,6 +40,7 @@ struct Shared {
     status: StatusBoard,
     applications: Mutex<Vec<AudioApplication>>,
     microphone: Arc<MicrophoneSettings>,
+    microphone_test: Arc<MicrophoneTest>,
     cue: Arc<CueTrigger>,
     diagnosis: graph::Diagnosis,
 }
@@ -56,6 +59,7 @@ impl WasapiEngine {
             status: StatusBoard::default(),
             applications: Mutex::default(),
             microphone: Arc::new(MicrophoneSettings::new(&MicrophoneProcessing::default())),
+            microphone_test: Arc::default(),
             cue: Arc::default(),
             diagnosis: graph::Diagnosis::default(),
         });
@@ -105,6 +109,22 @@ impl AudioEngine for WasapiEngine {
 
     fn play_cue(&self, cue: MuteCue, volume: f32) {
         self.shared.cue.play(cue, volume);
+    }
+
+    fn microphone_test(&self) -> MicrophoneTestStatus {
+        self.shared.microphone_test.status()
+    }
+
+    fn control_microphone_test(&self, action: MicrophoneTestAction) -> Result<(), EngineError> {
+        let is_running = self.status().streams.iter().any(|stream| {
+            stream.role == DeviceRole::Microphone && stream.health == StreamHealth::Running
+        });
+        // Parar vale sempre: fechar a tela não pode dar erro.
+        if !is_running && action != MicrophoneTestAction::Stop {
+            return Err(EngineError("Escolha um microfone que esteja funcionando.".into()));
+        }
+        self.shared.microphone_test.control(action);
+        Ok(())
     }
 }
 

@@ -10,6 +10,7 @@ pub mod dsp;
 pub mod frame;
 pub mod link;
 pub mod microphone;
+pub mod microphone_test;
 pub mod mixer;
 pub mod output_level;
 pub mod routing;

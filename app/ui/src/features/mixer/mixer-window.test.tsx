@@ -174,6 +174,15 @@ describe('canais', () => {
 });
 
 describe('configurações', () => {
+  it('ocupam a janela e voltam ao mixer', async () => {
+    const { user } = await openMixer();
+    await openSettings(user, 'Sistema');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Geral' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Voltar ao mixer' }));
+    expect(screen.getByRole('region', { name: 'Geral' })).toBeVisible();
+  });
+
   it('escolhe e limpa um dispositivo', async () => {
     const { commands, user } = await openMixer();
     await openSettings(user, 'Dispositivos');
@@ -192,14 +201,19 @@ describe('configurações', () => {
     const { commands, user } = await openMixer();
     await openSettings(user, 'Microfone');
     fireEvent.click(screen.getByRole('switch', { name: 'Redução de ruído' }));
-    fireEvent.click(screen.getAllByRole('switch', { name: /Silenciar entre falas/ }).at(-1)!);
+    fireEvent.click(screen.getByRole('switch', { name: 'Silenciar entre falas' }));
     fireEvent.change(screen.getByRole('slider', { name: 'Abrir o microfone a partir de' }), {
       target: { value: '-30' },
     });
     await waitFor(() =>
       expect(commands.at(-1)).toEqual({
         type: 'setMicrophoneProcessing',
-        settings: { noiseSuppression: false, gateEnabled: true, gateThresholdDb: -30 },
+        settings: {
+          noiseSuppression: false,
+          suppressionStrength: 1,
+          gateEnabled: true,
+          gateThresholdDb: -30,
+        },
       }),
     );
   });

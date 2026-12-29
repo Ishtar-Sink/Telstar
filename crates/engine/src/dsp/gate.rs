@@ -37,16 +37,20 @@ impl NoiseGate {
         self.close_level = db_to_linear(threshold_db - HYSTERESIS_DB);
     }
 
+    pub fn is_open(&self) -> bool {
+        self.hold > 0
+    }
+
     /// Com `enabled` falso o gate só abre, no mesmo passo suave, e deixa tudo passar.
     pub fn process(&mut self, sample: f32, enabled: bool) -> f32 {
         self.envelope = sample.abs().max(self.envelope * self.envelope_decay);
-        let is_open = self.hold > 0;
-        if self.envelope >= self.open_level || (is_open && self.envelope >= self.close_level) {
+        if self.envelope >= self.open_level || (self.is_open() && self.envelope >= self.close_level)
+        {
             self.hold = HOLD;
         } else {
             self.hold = self.hold.saturating_sub(1);
         }
-        self.gain = if self.hold > 0 || !enabled {
+        self.gain = if self.is_open() || !enabled {
             (self.gain + 1.0 / ATTACK as f32).min(1.0)
         } else {
             (self.gain - 1.0 / RELEASE as f32).max(0.0)

@@ -9,6 +9,8 @@ import type {
   EqualizerPreset,
   LevelFeedback,
   Meters,
+  MicrophoneTestAction,
+  MicrophoneTestStatus,
   MixerState,
 } from './contract';
 
@@ -23,6 +25,8 @@ export interface MixerBackend {
   getMeters(): Promise<Meters>;
   /** Os ajustes que vêm com o app. */
   getEqualizerPresets(): Promise<EqualizerPreset[]>;
+  getMicrophoneTest(): Promise<MicrophoneTestStatus>;
+  controlMicrophoneTest(action: MicrophoneTestAction): Promise<void>;
   execute(command: Command): Promise<MixerState>;
   hideVolumeOverlay(): Promise<void>;
   onState(listener: (state: MixerState) => void): Promise<Unsubscribe>;
@@ -36,6 +40,8 @@ export const tauriBackend: MixerBackend = {
   getStatus: () => invoke('get_status'),
   getMeters: () => invoke('get_meters'),
   getEqualizerPresets: () => invoke('get_equalizer_presets'),
+  getMicrophoneTest: () => invoke('get_microphone_test'),
+  controlMicrophoneTest: (action) => invoke('control_microphone_test', { action }),
   execute: (command) => invoke('execute', { command }),
   hideVolumeOverlay: () => invoke('hide_volume_overlay'),
   onState: (listener) => listen<MixerState>('mixer://state', (event) => listener(event.payload)),

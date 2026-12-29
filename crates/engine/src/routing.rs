@@ -39,6 +39,8 @@ pub enum SourceKind {
     /// Nome do executável, em minúsculas.
     Application(String),
     Microphone,
+    /// A gravação do teste do microfone, que só o usuário ouve.
+    MicrophoneTest,
 }
 
 impl SourceKind {
@@ -46,6 +48,7 @@ impl SourceKind {
         match self {
             Self::Application(_) => &[Output::Monitor, Output::Stream],
             Self::Microphone => &Output::ALL,
+            Self::MicrophoneTest => &[Output::Monitor],
         }
     }
 
@@ -54,13 +57,16 @@ impl SourceKind {
             Self::Application(executable) => state
                 .channel(state.channel_for(executable))
                 .or_else(|| state.channel(&state.default_channel)),
-            Self::Microphone => state.microphone_channel(),
+            Self::Microphone | Self::MicrophoneTest => state.microphone_channel(),
         }
     }
 
     fn gain(&self, state: &MixerState, output: Output) -> f32 {
         let mix_gain = |mix| self.channel(state).map_or(0.0, |channel| state.gain(channel, mix));
         match (output, self) {
+            // Quem testa quer ouvir mesmo com o próprio microfone mudo nas caixas.
+            (Output::Monitor, Self::MicrophoneTest) => state.master.get(Mix::Monitor).gain(),
+            (_, Self::MicrophoneTest) => 0.0,
             (Output::Monitor, _) => mix_gain(Mix::Monitor),
             (Output::Stream, _) => mix_gain(Mix::Stream),
             (Output::VirtualMicrophone, Self::Microphone) => state.virtual_microphone_gain(),
@@ -316,6 +322,17 @@ mod tests {
         let control = routing.add_source(SourceKind::Microphone);
         assert_eq!(control.gain(Output::Stream), 0.0);
         assert_eq!(control.gain(Output::VirtualMicrophone), 1.0);
+    }
+
+    #[test]
+    fn only_the_user_hears_the_microphone_test() {
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        set_volume(&mut state, MASTER, 1.0);
+        set_volume(&mut state, "mic", 0.0);
+        routing.apply(&state);
+        let control = routing.add_source(SourceKind::MicrophoneTest);
+        assert_eq!(Output::ALL.map(|output| control.gain(output)), [1.0, 0.0, 0.0]);
     }
 
     #[test]
