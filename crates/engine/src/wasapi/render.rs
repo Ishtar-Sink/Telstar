@@ -32,6 +32,7 @@ pub fn run(
     mixer: &Mutex<OutputMixer>,
     dry_outs: &AtomicU32,
     context: &WorkerContext,
+    on_start: impl FnOnce(),
 ) -> Result<(), StreamError> {
     // Travada uma única vez, antes de o som começar: garante que o fluxo anterior já soltou a mesa.
     let mut mixer = mixer.lock().unwrap_or_else(PoisonError::into_inner);
@@ -46,6 +47,8 @@ pub fn run(
     let period = (period as usize * SAMPLE_RATE).div_ceil(UNITS_PER_SECOND);
     let mut level = OutputLevel::new(period, block.len());
     renderer.write_to_device(as_bytes(&block[..level.missing(0)]), None)?;
+    mixer.restart();
+    on_start();
     client.start_stream()?;
 
     let mut last_delivery = Instant::now();

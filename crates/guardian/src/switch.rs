@@ -13,6 +13,8 @@ use crate::settings::{Handover, Settings};
 
 /// Tempo para os programas migrarem para o cabo antes de as caixas voltarem ao volume normal.
 const STREAMS_MOVE_TIME: Duration = Duration::from_millis(700);
+/// Um dispositivo que acabou de voltar informa por instantes um volume que não é de ninguém.
+const VOLUME_SETTLE_TIME: Duration = Duration::from_secs(3);
 const TOLERANCE_DB: f32 = 0.5;
 /// Um passo absurdo informado pelo driver não pode fazer toda mudança do usuário parecer nossa.
 const MAX_TOLERANCE_DB: f32 = 3.0;
@@ -26,12 +28,21 @@ pub struct OutputSwitch<E, R> {
     /// A entrega já feita. Enquanto valer, uma saída escolhida pelo usuário é respeitada.
     engaged: Option<Handover>,
     moved_at: Option<Duration>,
+    doubt: Option<Doubt>,
+}
+
+/// Um volume diferente do que o vigia deixou, que só depois de estável conta como do usuário.
+struct Doubt {
+    device: DeviceId,
+    volume: f32,
+    since: Duration,
 }
 
 impl<E: AudioEndpoints, R: RecordStore> OutputSwitch<E, R> {
     pub fn new(endpoints: E, store: R) -> Self {
         let record = store.load();
-        Self { endpoints, store, stored: record.clone(), record, engaged: None, moved_at: None }
+        let stored = record.clone();
+        Self { endpoints, store, record, stored, engaged: None, moved_at: None, doubt: None }
     }
 
     /// Se algo ainda toca no cabo, leva para as caixas, antes baixando o volume delas. Pode ser
@@ -130,8 +141,7 @@ impl<E: AudioEndpoints, R: RecordStore> OutputSwitch<E, R> {
             // Com som direto ou desconectado, o volume fica guardado para depois.
             let can_restore = !in_use.contains(&saved.device)
                 && active.iter().any(|output| output.id == saved.device);
-            if can_restore {
-                self.restore(&saved)?;
+            if can_restore && self.restore(&saved, now)? {
                 self.record.volumes.retain(|other| other.device != saved.device);
                 self.persist();
             }
@@ -139,25 +149,43 @@ impl<E: AudioEndpoints, R: RecordStore> OutputSwitch<E, R> {
         Ok(())
     }
 
-    fn restore(&mut self, saved: &SavedVolume) -> PortResult<()> {
+    /// Devolve `false` enquanto não dá para saber de quem é o volume atual.
+    fn restore(&mut self, saved: &SavedVolume, now: Duration) -> PortResult<bool> {
         let volume = self.endpoints.volume(&saved.device)?;
         if !saved.is_ours(volume.current, tolerance(&volume)) {
+            if !self.is_settled(&saved.device, volume.current, now) {
+                return Ok(false);
+            }
+            self.doubt = None;
             log::write(&format!("o usuário mudou o volume de {}; mantido", saved.device));
-            return Ok(());
+            return Ok(true);
         }
+        self.doubt = None;
         log::write(&format!("volume de {} de volta a {} dB", saved.device, saved.original));
         let original = saved.original.min(volume.max).max(volume.min);
-        self.endpoints.set_volume(&saved.device, original)
+        self.endpoints.set_volume(&saved.device, original).map(|()| true)
+    }
+
+    fn is_settled(&mut self, device: &DeviceId, volume: f32, now: Duration) -> bool {
+        match &self.doubt {
+            Some(doubt) if doubt.device == *device && doubt.volume == volume => {
+                now.saturating_sub(doubt.since) >= VOLUME_SETTLE_TIME
+            }
+            _ => {
+                self.doubt = Some(Doubt { device: device.clone(), volume, since: now });
+                false
+            }
+        }
     }
 
     /// Só retorna `Ok` com o dispositivo num volume seguro.
     fn lower(&mut self, device: &DeviceId, gain: f32) -> PortResult<()> {
         let volume = self.endpoints.volume(device)?;
         let tolerance = tolerance(&volume);
-        let position =
-            self.record.volumes.iter().position(|saved| {
-                saved.device == *device && saved.is_ours(volume.current, tolerance)
-            });
+        let is_doubtful = self.doubt.take().is_some_and(|doubt| doubt.device == *device);
+        let position = self.record.volumes.iter().position(|saved| {
+            saved.device == *device && (is_doubtful || saved.is_ours(volume.current, tolerance))
+        });
         if position.is_none() {
             // O usuário mexeu depois de nós: o original passa a ser o que ele deixou.
             self.record.volumes.retain(|saved| saved.device != *device);

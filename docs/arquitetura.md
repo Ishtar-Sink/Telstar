@@ -54,6 +54,12 @@ Eventos: `mixer://state` (`MixerState`), `mixer://level-feedback` (`LevelFeedbac
 
 Janelas: `main`; `overlay-volume` e `overlay-microphone`, transparentes, sempre no topo e que não recebem clique. As três carregam o mesmo pacote e escolhem a tela pelo rótulo da janela. O Rust posiciona, mostra e esconde a janela do microfone conforme o estado e mostra a de volume a cada `level-feedback`; a página desenha o conteúdo e, na de volume, faz o esmaecer depois de 1,5 s e pede `hide_volume_overlay` ao final.
 
+## Trocar de caixa ou fone
+
+- Cada saída lembra o próprio volume geral, em `MixerState::monitor_volumes`. Na primeira vez, uma saída começa em 40% ou menos. Os canais são iguais em todas.
+- O volume da saída nova só vale quando o som já saiu da anterior (`Routing::start_monitor`).
+- O som sempre começa do silêncio e sobe em 1,5 s, inclusive quando o aparelho reconecta.
+
 ## No mixer do Windows
 
 Só a saída que o usuário ouve aparece. Os cabos e a captura dos programas entram numa sessão escondida, criada em `crates/engine/src/wasapi/hidden_session.rs` nos quatro dispositivos do mixer. Se um programa tocar em outro dispositivo, a captura ainda cria uma linha lá.
@@ -67,6 +73,7 @@ Só a saída que o usuário ouve aparece. Os cabos e a captura dos programas ent
 - Se o app cair, travar ou for encerrado, **primeiro baixa o volume das caixas** para `MixerState::fallback_gain()` e só depois as torna a saída padrão. Uma queda nunca vira som a todo volume.
 - Quando o motor volta, passa a saída para o cabo e só então devolve às caixas o volume que elas tinham.
 - Reabre o app depois de uma queda, com espera crescente. Saída normal (código 0) encerra o vigia.
+- Um volume diferente do que o vigia deixou só conta como escolha do usuário depois de 3 s estável. Um aparelho que reconecta informa valores passageiros.
 - Só mexe na saída padrão com `behavior.manageDefaultDevice` ligado e `sink` e `monitor` escolhidos.
 - Ao ligar a troca, assume a partir de qualquer saída, inclusive a de outro mixer. Depois disso, uma saída escolhida no Windows é respeitada, até a troca ser desligada e ligada de novo.
 

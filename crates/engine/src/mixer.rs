@@ -8,6 +8,7 @@ use crate::{
     atomic::PeakMeter,
     dsp::{
         cue::{CuePlayer, CueTrigger},
+        fade_in::FadeIn,
         limiter::Limiter,
         smoothed_gain::SmoothedGain,
     },
@@ -60,6 +61,8 @@ pub struct OutputMixer {
     limiter: Limiter,
     meter: Arc<PeakMeter>,
     cue: Option<(Arc<CueTrigger>, CuePlayer)>,
+    /// Só na saída que o usuário ouve: na live e no microfone, cortaria o começo da fala.
+    fade_in: Option<FadeIn>,
 }
 
 impl OutputMixer {
@@ -75,6 +78,7 @@ impl OutputMixer {
             limiter: Limiter::default(),
             meter,
             cue: None,
+            fade_in: None,
         };
         (mixer, MixerPort { incoming: incoming_producer, finished: finished_consumer })
     }
@@ -82,6 +86,18 @@ impl OutputMixer {
     pub fn with_cue(mut self, trigger: Arc<CueTrigger>) -> Self {
         self.cue = Some((trigger, CuePlayer::default()));
         self
+    }
+
+    pub fn with_fade_in(mut self) -> Self {
+        self.fade_in = Some(FadeIn::default());
+        self
+    }
+
+    /// Avisa que o som vai começar num dispositivo recém-aberto.
+    pub fn restart(&mut self) {
+        if let Some(fade_in) = &mut self.fade_in {
+            fade_in.restart();
+        }
     }
 
     /// Preenche `block` com a mixagem pronta para o dispositivo.
@@ -140,8 +156,11 @@ impl OutputMixer {
                 }
             }
         }
-        for frame in part {
+        for frame in part.iter_mut() {
             *frame = self.limiter.process(*frame);
+        }
+        if let Some(fade_in) = &mut self.fade_in {
+            fade_in.process(part);
         }
     }
 }

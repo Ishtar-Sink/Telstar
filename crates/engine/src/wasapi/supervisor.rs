@@ -116,8 +116,13 @@ impl Supervisor {
             let session = (lane.output != Output::Monitor).then_some(HIDDEN_SESSION);
             slot.maintain(now, |device| {
                 let (mixer, dry_outs) = (lane.mixer.clone(), lane.dry_outs.clone());
+                let (output, routing) = (lane.output, self.shared.routing.clone());
                 Worker::spawn("telstar-output", move |context| {
-                    render::run(&device, session, &mixer, &dry_outs, context)
+                    render::run(&device, session, &mixer, &dry_outs, context, || {
+                        if output == Output::Monitor {
+                            routing.start_monitor(&device);
+                        }
+                    })
                 })
             });
             let state = if is_loop {

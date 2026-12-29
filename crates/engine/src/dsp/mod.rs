@@ -2,6 +2,7 @@
 
 pub mod crossfade;
 pub mod cue;
+pub mod fade_in;
 pub mod gate;
 pub mod limiter;
 pub mod resampler;

@@ -18,6 +18,8 @@ pub const TEST_GAIN: f64 = 0.05 * 0.05 * 0.05;
 const MISSING_DEVICE: &str = "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}";
 const REPORT_INTERVAL: Duration = Duration::from_secs(5);
 
+const TONE_CHANNELS: [&str; 2] = ["game", "media"];
+
 /// Roda o motor até a entrada padrão fechar.
 pub fn run(sink: &str, output: &str, microphone: Option<&str>) -> Result<(), Box<dyn Error>> {
     let engine = WasapiEngine::start()?;
@@ -42,6 +44,9 @@ pub fn run(sink: &str, output: &str, microphone: Option<&str>) -> Result<(), Box
     for role in [DeviceRole::Monitor, DeviceRole::Stream, DeviceRole::VirtualMicrophone] {
         set_device(&mut state, role, &output)?;
     }
+    // Uma saída nova começa baixa. A prova mede com o geral no máximo; os canais seguram o som.
+    let (target, mix) = (MASTER.into(), MixSelection::Monitor);
+    state.apply(Command::SetVolume { target, mix, volume: 1.0 })?;
     if let Some(microphone) = &microphone {
         set_device(&mut state, DeviceRole::Microphone, microphone)?;
     }
@@ -60,11 +65,12 @@ pub fn run(sink: &str, output: &str, microphone: Option<&str>) -> Result<(), Box
         let _ = std::io::stdin().read_to_end(&mut Vec::new());
         let _ = closed.send(());
     });
-    let mut channels = ["game", "aux"].iter().cycle();
+    let mut channels = TONE_CHANNELS.iter().cycle();
     while stdin_closed.recv_timeout(REPORT_INTERVAL) == Err(RecvTimeoutError::Timeout) {
         // Os dois canais têm o mesmo nível: trocar de canal não pode deixar marca no som.
-        let channel = channels.next().map(ToString::to_string);
-        state.apply(Command::RouteApplication { executable: "soak.exe".into(), channel })?;
+        if let Some(channel) = channels.next() {
+            route_tones(&mut state, channel)?;
+        }
         engine.sync(&state);
         report(&engine);
     }
@@ -77,15 +83,28 @@ pub fn run(sink: &str, output: &str, microphone: Option<&str>) -> Result<(), Box
 
 fn quiet_state() -> Result<MixerState, Box<dyn Error>> {
     let mut state = MixerState::default();
-    let mut targets = vec![(MASTER.to_owned(), 1.0)];
-    targets.extend(state.channels.iter().map(|channel| (channel.id.clone(), TEST_VOLUME)));
-    for (target, volume) in targets {
+    let targets: Vec<_> = state.channels.iter().map(|channel| channel.id.clone()).collect();
+    for target in targets {
+        let volume = TEST_VOLUME;
         state.apply(Command::SetVolume { target, mix: MixSelection::Both, volume })?;
     }
-    for (target, mix) in [(MASTER, MixSelection::Stream), ("mic", MixSelection::Both)] {
+    // Outros programas que toquem na entrada caem no canal padrão e sujariam a medida.
+    let default_channel = state.default_channel.clone();
+    for (target, mix) in [
+        (MASTER, MixSelection::Stream),
+        ("mic", MixSelection::Both),
+        (&default_channel, MixSelection::Both),
+    ] {
         state.apply(Command::SetMuted { target: target.into(), mix, muted: true })?;
     }
+    route_tones(&mut state, TONE_CHANNELS[0])?;
     Ok(state)
+}
+
+fn route_tones(state: &mut MixerState, channel: &str) -> Result<(), Box<dyn Error>> {
+    let (executable, channel) = ("soak.exe".into(), Some(channel.into()));
+    state.apply(Command::RouteApplication { executable, channel })?;
+    Ok(())
 }
 
 fn set_device(

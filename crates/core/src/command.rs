@@ -170,6 +170,7 @@ impl MixerState {
                     }
                 }
             }
+            Command::SetDevice { role: DeviceRole::Monitor, device } => self.set_monitor(device),
             Command::SetDevice { role, device } => self.devices.set(role, device),
             Command::SetMicrophoneProcessing { mut settings } => {
                 settings.gate_threshold_db = within(settings.gate_threshold_db, GATE_RANGE_DB)?;
@@ -360,6 +361,26 @@ mod tests {
         state.apply(set_volume(MASTER, MixSelection::Both, 0.1)).unwrap();
 
         assert_eq!(state.channels, before.channels);
+    }
+
+    #[test]
+    fn each_monitor_keeps_its_own_volume() {
+        let mut state = MixerState::default();
+        let listen_on = |state: &mut MixerState, device: Option<&str>| {
+            let device = device.map(Into::into);
+            state.apply(Command::SetDevice { role: DeviceRole::Monitor, device }).unwrap();
+            state.master.monitor.volume()
+        };
+        assert_eq!(listen_on(&mut state, Some("speakers")), 0.4, "a primeira vez começa baixa");
+        state.apply(set_volume(MASTER, MixSelection::Monitor, 0.2)).unwrap();
+        assert_eq!(listen_on(&mut state, Some("headset")), 0.2, "nunca sobe sozinho");
+        state.apply(set_volume(MASTER, MixSelection::Monitor, 0.9)).unwrap();
+
+        assert_eq!(listen_on(&mut state, Some("speakers")), 0.2);
+        assert_eq!(listen_on(&mut state, Some("speakers")), 0.2);
+        listen_on(&mut state, None);
+        assert_eq!(listen_on(&mut state, Some("headset")), 0.9);
+        assert_eq!(state.master.stream, MixerState::default().master.stream);
     }
 
     #[test]

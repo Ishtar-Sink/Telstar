@@ -58,7 +58,7 @@ impl Graph {
         let lanes = Output::ALL.map(|output| {
             let (mut mixer, port) = OutputMixer::new(output, shared.routing.master_meter(output));
             if output == Output::Monitor {
-                mixer = mixer.with_cue(shared.cue.clone());
+                mixer = mixer.with_cue(shared.cue.clone()).with_fade_in();
             }
             OutputLane {
                 output,

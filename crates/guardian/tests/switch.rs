@@ -92,8 +92,30 @@ fn a_volume_changed_by_the_user_during_the_fallback_stays() {
 
     to_cable(&pc, &mut switch, 1_000);
     to_cable(&pc, &mut switch, 2_000);
+    to_cable(&pc, &mut switch, 5_000);
     assert_eq!(pc.volume_of(SPEAKERS), -12.0);
     assert!(pc.0.borrow().disk.volumes.is_empty());
+}
+
+#[test]
+fn a_passing_volume_of_a_device_that_just_returned_is_not_mistaken_for_the_user() {
+    for falls_again in [false, true] {
+        let pc = Shared::new();
+        let mut switch = on_cable(&pc);
+        to_speakers(&pc, &mut switch);
+        to_cable(&pc, &mut switch, 1_000);
+        pc.edit(|pc| pc.volumes.insert(SPEAKERS.into(), 0.0));
+        to_cable(&pc, &mut switch, 2_000);
+        if falls_again {
+            to_speakers(&pc, &mut switch);
+            assert_eq!(pc.volume_of(SPEAKERS), SAFE);
+            to_cable(&pc, &mut switch, 3_000);
+        } else {
+            pc.edit(|pc| pc.volumes.insert(SPEAKERS.into(), SAFE));
+        }
+        to_cable(&pc, &mut switch, 4_000);
+        assert_eq!(pc.volume_of(SPEAKERS), NORMAL);
+    }
 }
 
 #[test]

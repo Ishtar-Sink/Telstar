@@ -9,7 +9,7 @@ use std::{
     },
 };
 
-use telstar_core::{Channel, DeviceRole, Devices, LevelPeak, Meters, Mix, MixerState};
+use telstar_core::{Channel, DeviceId, DeviceRole, Devices, LevelPeak, Meters, Mix, MixerState};
 
 use crate::atomic::{AtomicF32, PeakMeter};
 
@@ -102,6 +102,26 @@ impl SourceControl {
 struct Table {
     state: MixerState,
     sources: Vec<(SourceKind, Arc<SourceControl>)>,
+    /// Por onde o usuário ouve de fato. Durante uma troca, ainda não é a saída escolhida.
+    playing_monitor: Option<DeviceId>,
+}
+
+impl Table {
+    fn update_gains(&self, kind: &SourceKind, control: &SourceControl) {
+        let is_switching = self.playing_monitor != self.state.devices.monitor;
+        for output in Output::ALL {
+            let mut gain = kind.gain(&self.state, output);
+            if is_switching && output == Output::Monitor {
+                // O volume da saída nova não pode estourar na antiga.
+                gain = gain.min(control.gain(output));
+            }
+            control.set_gain(output, gain);
+        }
+    }
+
+    fn update_all_gains(&self) {
+        self.sources.iter().for_each(|(kind, control)| self.update_gains(kind, control));
+    }
 }
 
 /// Trocar um programa de canal só troca os ganhos dele; a captura nem fica sabendo.
@@ -117,10 +137,15 @@ impl Routing {
         let mut table = self.table();
         let devices_changed = table.state.devices != state.devices;
         table.state = state.clone();
-        for (kind, control) in &table.sources {
-            update_gains(&table.state, kind, control);
-        }
+        table.update_all_gains();
         devices_changed
+    }
+
+    /// O usuário vai começar a ouvir por `device`: se é o escolhido, os ganhos valem por inteiro.
+    pub fn start_monitor(&self, device: &DeviceId) {
+        let mut table = self.table();
+        table.playing_monitor = Some(device.clone());
+        table.update_all_gains();
     }
 
     pub fn devices(&self) -> Devices {
@@ -130,7 +155,7 @@ impl Routing {
     pub fn add_source(&self, kind: SourceKind) -> Arc<SourceControl> {
         let control = Arc::new(SourceControl::default());
         let mut table = self.table();
-        update_gains(&table.state, &kind, &control);
+        table.update_gains(&kind, &control);
         table.sources.push((kind, control.clone()));
         control
     }
@@ -171,12 +196,6 @@ impl Routing {
     }
 }
 
-fn update_gains(state: &MixerState, kind: &SourceKind, control: &SourceControl) {
-    for output in Output::ALL {
-        control.set_gain(output, kind.gain(state, output));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use telstar_core::{Command, MixSelection, MASTER};
@@ -190,6 +209,40 @@ mod tests {
     fn set_volume(state: &mut MixerState, target: &str, volume: f32) {
         let command = Command::SetVolume { target: target.into(), mix: MixSelection::Both, volume };
         state.apply(command).unwrap();
+    }
+
+    #[test]
+    fn the_volume_of_the_new_monitor_never_plays_on_the_old_one() {
+        let listen_on = |state: &mut MixerState, device: &str| {
+            let device = Some(device.into());
+            state.apply(Command::SetDevice { role: DeviceRole::Monitor, device }).unwrap();
+        };
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        listen_on(&mut state, "headset");
+        set_volume(&mut state, MASTER, 1.0);
+        listen_on(&mut state, "speakers");
+        routing.apply(&state);
+        routing.start_monitor(&"speakers".into());
+        let control = routing.add_source(application("game.exe"));
+        let quiet = control.gain(Output::Monitor);
+
+        listen_on(&mut state, "headset");
+        routing.apply(&state);
+        assert_eq!(control.gain(Output::Monitor), quiet);
+        routing.start_monitor(&"speakers".into());
+        assert_eq!(control.gain(Output::Monitor), quiet, "a saída antiga reabriu");
+        routing.start_monitor(&"headset".into());
+        assert!(control.gain(Output::Monitor) > quiet);
+
+        listen_on(&mut state, "speakers");
+        routing.apply(&state);
+        assert_eq!(control.gain(Output::Monitor), quiet, "baixar vale na hora");
+
+        listen_on(&mut state, "headset");
+        set_volume(&mut state, MASTER, 0.9);
+        routing.apply(&state);
+        assert!(control.gain(Output::Monitor) > quiet, "voltar antes da troca não trava o volume");
     }
 
     #[test]

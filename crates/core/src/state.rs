@@ -175,6 +175,8 @@ pub struct MixerState {
     /// Nome do executável em minúsculas (`discord.exe`) para o canal dele.
     pub routes: BTreeMap<String, ChannelId>,
     pub devices: Devices,
+    /// Volume geral de cada saída já usada para ouvir, menos a atual, que está em `master`.
+    pub monitor_volumes: BTreeMap<DeviceId, f32>,
     pub microphone: MicrophoneProcessing,
     pub overlay: OverlaySettings,
     pub behavior: Behavior,
@@ -183,6 +185,8 @@ pub struct MixerState {
 /// Chave dos sons do próprio Windows em [`MixerState::routes`]: eles não vêm de um executável.
 pub const SYSTEM_SOUNDS: &str = "system-sounds";
 const SYSTEM_CHANNEL: &str = "system";
+/// Uma caixa pode ser muito mais alta que o fone de antes: a primeira vez nela começa baixa.
+const NEW_MONITOR_VOLUME: f32 = 0.4;
 
 impl Default for MixerState {
     fn default() -> Self {
@@ -218,6 +222,7 @@ impl Default for MixerState {
             default_channel: "aux".into(),
             routes: BTreeMap::from([(SYSTEM_SOUNDS.into(), SYSTEM_CHANNEL.into())]),
             devices: Devices::default(),
+            monitor_volumes: BTreeMap::new(),
             microphone: MicrophoneProcessing::default(),
             overlay: OverlaySettings::default(),
             behavior: Behavior::default(),
@@ -226,6 +231,22 @@ impl Default for MixerState {
 }
 
 impl MixerState {
+    /// Troca a saída que o usuário ouve, cada uma com o próprio volume geral.
+    pub(crate) fn set_monitor(&mut self, device: Option<DeviceId>) {
+        if self.devices.monitor == device {
+            return;
+        }
+        let level = &mut self.master.monitor;
+        if let Some(previous) = self.devices.monitor.take() {
+            self.monitor_volumes.insert(previous, level.volume());
+        }
+        if let Some(device) = &device {
+            let known = self.monitor_volumes.remove(device);
+            level.set_volume(known.unwrap_or(level.volume().min(NEW_MONITOR_VOLUME)));
+        }
+        self.devices.monitor = device;
+    }
+
     pub fn channel(&self, id: &str) -> Option<&Channel> {
         self.channels.iter().find(|channel| channel.id == id)
     }
