@@ -66,6 +66,19 @@ describe("CommandQueue", () => {
     expect(sent).toEqual([toggle, adjust("game", 0.02), fixed, adjust("game", 0.04)]);
   });
 
+  it("soma os giros de cada programa à parte", async () => {
+    const { queue, sent, settle } = setup();
+    const turn = (executable: string, delta: number): Command => ({
+      type: "adjustApplicationVolume",
+      executable,
+      delta,
+    });
+    for (const delta of [0.02, 0.02, 0.04]) void queue.enqueue(turn("spotify.exe", delta));
+    void queue.enqueue(turn("discord.exe", 0.02));
+    await settle();
+    expect(sent.slice(1)).toEqual([turn("discord.exe", 0.02), turn("spotify.exe", 0.06)]);
+  });
+
   it("não envia giros que se anulam", async () => {
     const { queue, sent, settle } = setup();
     void queue.enqueue(toggle);

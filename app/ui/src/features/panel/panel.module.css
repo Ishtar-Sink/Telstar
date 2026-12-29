@@ -1,0 +1,53 @@
+/* A janela tem a altura do conteúdo; numa tela baixa, ele rola. */
+.root {
+  height: 100vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.content {
+  box-sizing: border-box;
+  border: calc(var(--space) / 4) solid var(--border);
+}
+
+.header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s2) var(--s3) var(--s2) var(--s4);
+  background: var(--bg);
+}
+
+.product {
+  margin: 0;
+  font-size: var(--font-size-base);
+}
+
+.notice {
+  padding: 0 var(--s3) var(--s3);
+}
+
+.group {
+  padding: var(--s3) var(--s4);
+  border-top: calc(var(--space) / 4) solid var(--border);
+}
+
+.applications {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--s4);
+  border-top: calc(var(--space) / 4) solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}

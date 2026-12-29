@@ -1,4 +1,5 @@
 import {
+  FULL_LEVEL,
   MASTER,
   type Channel,
   type Command,
@@ -49,6 +50,26 @@ export function applyCommand(state: MixerState, command: Command): MixerState {
       return updateById(state, command.id, { locked: command.locked });
     case 'renameApplication':
       return renameApplication(state, command);
+    case 'setApplicationVolume':
+      return changeApplication(state, command.executable, (level) => ({
+        ...level,
+        volume: clamp(command.volume, 0, 1),
+      }));
+    case 'adjustApplicationVolume':
+      return changeApplication(state, command.executable, (level) => ({
+        ...level,
+        volume: clamp(level.volume + command.delta, 0, 1),
+      }));
+    case 'setApplicationMuted':
+      return changeApplication(state, command.executable, (level) => ({
+        ...level,
+        muted: command.muted,
+      }));
+    case 'toggleApplicationMuted':
+      return changeApplication(state, command.executable, (level) => ({
+        ...level,
+        muted: !level.muted,
+      }));
     case 'setEqualizerBands':
       return setEqualizer(state, command.channel, { preset: null, bands: command.bands });
     case 'applyEqualizerPreset':
@@ -73,6 +94,18 @@ export function applyCommand(state: MixerState, command: Command): MixerState {
     case 'setBehavior':
       return { ...state, behavior: command.settings };
   }
+}
+
+function changeApplication(
+  state: MixerState,
+  executable: string,
+  change: (level: Level) => Level,
+): MixerState {
+  const key = executable.toLowerCase();
+  const { [key]: current = FULL_LEVEL, ...others } = state.applicationLevels;
+  const level = change(current);
+  const isFull = level.volume === 1 && !level.muted;
+  return { ...state, applicationLevels: isFull ? others : { ...others, [key]: level } };
 }
 
 function findChannel(state: MixerState, id: string): Channel {

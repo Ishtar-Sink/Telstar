@@ -1,5 +1,5 @@
 import { request, type IncomingMessage, type RequestOptions } from "node:http";
-import type { AudioDevice, Command, EqualizerPreset } from "./types";
+import type { AudioApplication, AudioDevice, Command, EqualizerPreset } from "./types";
 
 export const DEFAULT_API_URL = "http://127.0.0.1:7417";
 const REQUEST_TIMEOUT_MS = 3000;
@@ -18,6 +18,10 @@ export class MixerApi {
 
   async getDevices(): Promise<AudioDevice[]> {
     return JSON.parse(await this.fetchText("/v1/devices")) as AudioDevice[];
+  }
+
+  async getApplications(): Promise<AudioApplication[]> {
+    return JSON.parse(await this.fetchText("/v1/applications")) as AudioApplication[];
   }
 
   /** Os ajustes que vêm com o app. */

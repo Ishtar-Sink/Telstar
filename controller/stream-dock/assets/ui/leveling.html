@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Configurações da ação</title>
+    <link rel="stylesheet" href="inspector.css" />
+  </head>
+  <body>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <form data-action="leveling">
+      <label class="field"><span>Canal</span><select data-setting="target" data-options="applicationChannels"></select></label>
+      <label class="field"><span>Força (1 a 100)</span><input type="number" data-setting="strength" min="1" max="100" step="1" /></label>
+      <p class="hint">Reduz a diferença de volume entre trechos baixos e altos de cada programa do canal. Apertar liga com esta força ou desliga.</p>
+    </form>
+    <script src="inspector.js"></script>
+  </body>
+</html>

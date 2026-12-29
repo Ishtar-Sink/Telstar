@@ -1,0 +1,91 @@
+.root {
+  --thumb: calc(var(--space) * 4);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
+/* A folga dos lados guarda meio botão, para ele não sair da linha nas pontas. */
+.lane {
+  flex: 1;
+  min-width: 0;
+  padding: 0 calc(var(--thumb) / 2) 0 0;
+}
+
+.slider {
+  position: relative;
+  height: calc(var(--space) * 5);
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.track,
+.fill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: var(--space);
+  margin-top: calc(var(--space) / -2);
+  border-radius: var(--radius-pill);
+}
+
+.track {
+  right: 0;
+  background: var(--border-strong);
+}
+
+.fill {
+  width: calc(var(--position) * 100%);
+  background: var(--channel-color);
+}
+
+.thumb {
+  position: absolute;
+  top: calc(50% - var(--thumb) / 2);
+  left: calc(var(--position) * 100% - var(--thumb) / 2);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: calc(var(--space) / 2) solid var(--channel-color);
+  border-radius: var(--radius-pill);
+  background: var(--elevation-3);
+  box-shadow: var(--shadow-sm);
+}
+
+.slider:focus-visible .thumb {
+  outline: calc(var(--space) / 2) solid var(--primary);
+  outline-offset: calc(var(--space) / 2);
+}
+
+.value {
+  flex: none;
+  width: calc(var(--space) * 9);
+  font-size: var(--font-size-xs);
+  line-height: calc(var(--space) * 5);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.root[data-muted] .fill {
+  background: var(--text-faint);
+}
+
+.root[data-muted] .thumb {
+  border-color: var(--text-faint);
+}
+
+.root[data-muted] .value {
+  color: var(--text-muted);
+}
+
+.root[data-locked] .slider {
+  cursor: default;
+}
+
+.root[data-locked] .thumb {
+  color: var(--text-muted);
+}

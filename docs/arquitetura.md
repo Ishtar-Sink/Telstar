@@ -11,7 +11,7 @@ Mixer de som para Windows com duas mixagens independentes: a que você ouve (`mo
 
 Cada programa passa pelo equalizador e pelo nivelador do canal dele antes dos ganhos, então os dois ajustes valem nas duas mixagens.
 
-Um controle nunca move outro. O geral só multiplica o resultado: `ganho = canal³ × geral³`.
+Um controle nunca move outro. Os volumes só se multiplicam: `ganho = programa³ × canal³ × geral³`. O do programa vale nas duas mixagens e entra depois do nivelador, que senão o desfaria. Fica em `MixerState::application_levels`, só para quem não está em 100%.
 
 ## Partes
 
@@ -21,8 +21,8 @@ Um controle nunca move outro. O geral só multiplica o resultado: `ganho = canal
 | `crates/engine` | Implementa `AudioEngine` com WASAPI. O grafo e os filtros são testáveis no Linux |
 | `crates/service` | `MixerService` (estado, gravação, eventos) e a API HTTP local |
 | `crates/guardian` | O vigia: abre o app, confere a saúde e troca a saída padrão com segurança |
-| `app/src-tauri` | Casca de desktop: janela, bandeja, janelas de sobreposição e comandos para a interface |
-| `app/ui` | Interface em React com a Vega: a tela do mixer e a sobreposição |
+| `app/src-tauri` | Casca de desktop: janela, bandeja, painel de volumes, janelas de sobreposição e comandos para a interface |
+| `app/ui` | Interface em React com a Vega: a tela do mixer, o painel e a sobreposição |
 
 As dependências apontam para `core`. Toda mudança de estado é um `Command`, venha da interface, da API ou do controlador.
 
@@ -35,6 +35,7 @@ As dependências apontam para `core`. Toda mudança de estado é um `Command`, v
 | `GET /v1/health` | `{"audible": bool}`: verdadeiro só com `sink` e `monitor` funcionando |
 | `GET /v1/state` | O `MixerState` inteiro |
 | `GET /v1/devices` | `AudioDevice[]` |
+| `GET /v1/applications` | Os programas abertos, `AudioApplication[]`. Desde a 0.6.0 |
 | `GET /v1/equalizer-presets` | Os ajustes que vêm com o app, `EqualizerPreset[]`. Os do usuário estão em `MixerState::equalizer_presets` |
 | `POST /v1/commands` | Recebe um `Command`; responde com o `MixerState` novo. Erro de regra: 422 com `{"error": "..."}` |
 | `GET /v1/events` | Server-Sent Events: evento `state` com o `MixerState`, um na conexão e um a cada mudança |
@@ -44,6 +45,8 @@ Exemplos de comando:
 ```json
 {"type":"adjustVolume","target":"media","mix":"monitor","delta":0.02}
 {"type":"toggleMuted","target":"mic","mix":"both"}
+{"type":"adjustApplicationVolume","executable":"discord.exe","delta":-0.05}
+{"type":"setApplicationMuted","executable":"spotify.exe","muted":true}
 {"type":"setDevice","role":"monitor","device":"{0.0.0.00000000}.{...}"}
 {"type":"applyEqualizerPreset","channel":"game","preset":"footsteps"}
 {"type":"setLeveling","channel":"media","strength":0.6}
@@ -54,15 +57,25 @@ Mudanças de nível vindas da API mostram a sobreposição; as feitas na própri
 
 ## Interface e Tauri
 
-Comandos (`invoke`): `get_state`, `get_devices`, `get_applications`, `get_status`, `get_meters`, `get_equalizer_presets`, `get_microphone_test`, `control_microphone_test` (com `{action}`) e `execute` (com `{command}`; devolve o estado novo).
+Comandos (`invoke`): `get_state`, `get_devices`, `get_applications`, `get_application_icon` (com `{executable}`; devolve os bytes do PNG, ou nada), `get_status`, `get_meters`, `get_equalizer_presets`, `get_microphone_test`, `control_microphone_test` (com `{action}`) e `execute` (com `{command}`; devolve o estado novo). Do painel: `resize_panel` (com `{height}`), `hide_panel` e `open_mixer`.
 
 Eventos: `mixer://state` (`MixerState`), `mixer://level-feedback` (`LevelFeedback`).
 
-Janelas: `main`; `overlay-volume` e `overlay-microphone`, transparentes, sempre no topo e que não recebem clique. As três carregam o mesmo pacote e escolhem a tela pelo rótulo da janela. O Rust posiciona, mostra e esconde a janela do microfone conforme o estado e mostra a de volume a cada `level-feedback`; a página desenha o conteúdo e, na de volume, faz o esmaecer depois de 1,5 s e pede `hide_volume_overlay` ao final.
+Janelas: `main`; `panel`, os volumes ao lado do relógio; `overlay-volume` e `overlay-microphone`, transparentes, sempre no topo e que não recebem clique. Todas carregam o mesmo pacote e escolhem a tela pelo rótulo da janela. O Rust posiciona, mostra e esconde a janela do microfone conforme o estado e mostra a de volume a cada `level-feedback`; a página desenha o conteúdo e, na de volume, faz o esmaecer depois de 1,5 s e pede `hide_volume_overlay` ao final.
+
+Uma janela que consulta o motor só se esconde por `window::hide`, que esconde também a página. Sem isso, ela segue desenhando e consultando.
+
+### Painel da bandeja
+
+- Um clique no ícone abre ou fecha o painel; o duplo abre o mixer; o direito, o menu. O primeiro toque do duplo já abre o painel, para o clique simples não esperar o prazo do Windows.
+- A página mede o conteúdo e pede `resize_panel`. O Rust encosta a janela no canto da barra de tarefas, no monitor do clique (`app/src-tauri/src/panel.rs`).
+- Perder o foco ou apertar Esc fecha o painel.
+- Geral e canais mudam só a mixagem `monitor`. Só entram os programas que passam pelo Telstar.
+- Os ícones vêm do executável (`crates/engine/src/wasapi/icon.rs`).
 
 ## Canal bloqueado
 
-Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados com 422. O mudo e o geral continuam agindo sobre ele. O bloqueio muda por `setChannelLocked`.
+Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados com 422. O mudo, o geral e o volume dos programas dele continuam livres. O bloqueio muda por `setChannelLocked`.
 
 ## Nivelador de volume
 
@@ -92,6 +105,7 @@ Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados
 - Faixas vizinhas se somam. `Tuning` desconta essa soma, fora da linha de áudio, para o som seguir a curva desenhada.
 - O canal guarda as faixas e o ajuste de origem. Mexer numa faixa à mão deixa o ajuste vazio (`preset: null`).
 - O som inteiro baixa o tanto da faixa mais reforçada, para o reforço não distorcer. Por isso um ajuste forte soa um pouco mais baixo.
+- No silêncio, `dsp::tail` zera a memória dos filtros do equalizador e do nivelador. Sem isso, ela encolhe até números que o processador calcula dezenas de vezes mais devagar.
 - A troca de ajuste é gradual, para não estalar. Com tudo em zero, o som passa intocado.
 
 ## Trocar de caixa ou fone

@@ -2,12 +2,20 @@ import type { Logger } from "../logger";
 import { CommandQueue } from "./command-queue";
 import { RejectedRequestError, type MixerApi } from "./mixer-api";
 import { StateStream } from "./state-stream";
-import type { AudioDevice, Command, EqualizerPreset, MixerState } from "./types";
+import type {
+  AudioApplication,
+  AudioDevice,
+  Command,
+  EqualizerPreset,
+  MixerState,
+} from "./types";
 
 /** O que o plugin sabe do mixer enquanto ele está no ar. */
 export interface MixerSnapshot {
   state: MixerState;
   devices: AudioDevice[];
+  /** Os programas abertos na última consulta. */
+  applications: AudioApplication[];
   /** Os ajustes de equalizador prontos e os do usuário. */
   presets: EqualizerPreset[];
 }
@@ -16,6 +24,7 @@ export interface MixerSnapshot {
 export class MixerClient {
   private state: MixerState | undefined;
   private devices: AudioDevice[] = [];
+  private applications: AudioApplication[] = [];
   private builtInPresets: EqualizerPreset[] = [];
   private readonly stream: StateStream;
   private readonly queue: CommandQueue;
@@ -37,7 +46,12 @@ export class MixerClient {
   get snapshot(): MixerSnapshot | undefined {
     if (!this.state) return undefined;
     const presets = [...this.builtInPresets, ...(this.state.equalizerPresets ?? [])];
-    return { state: this.state, devices: this.devices, presets };
+    return {
+      state: this.state,
+      devices: this.devices,
+      applications: this.applications,
+      presets,
+    };
   }
 
   start(): void {
@@ -58,6 +72,17 @@ export class MixerClient {
       this.onChange();
     } catch (error) {
       this.logger.error(`Falha ao listar os dispositivos: ${error}`);
+    }
+  }
+
+  async refreshApplications(): Promise<void> {
+    // Um app anterior à 0.6.0 não tem esta lista.
+    if (!this.state?.applicationLevels) return;
+    try {
+      this.applications = await this.api.getApplications();
+      this.onChange();
+    } catch (error) {
+      this.logger.error(`Falha ao listar os programas: ${error}`);
     }
   }
 
@@ -89,7 +114,10 @@ export class MixerClient {
     this.state = state;
     this.onChange();
     // A lista de dispositivos não vem nos eventos; estes são os momentos em que ela importa.
-    if (connected) void this.loadPresets();
+    if (connected) {
+      void this.loadPresets();
+      void this.refreshApplications();
+    }
     if (connected || deviceChanged) void this.refreshDevices();
   }
 

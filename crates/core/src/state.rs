@@ -204,6 +204,9 @@ pub struct MixerState {
     pub routes: BTreeMap<String, ChannelId>,
     /// Nomes dados pelo usuário aos programas, com a mesma chave de `routes`.
     pub application_names: BTreeMap<String, String>,
+    /// Volume próprio de cada programa, igual nas duas mixagens e com a mesma chave de `routes`.
+    /// Quem está em 100% fica de fora.
+    pub application_levels: BTreeMap<String, Level>,
     /// Só os ajustes salvos pelo usuário; os prontos vêm de [`built_in_presets`].
     pub equalizer_presets: Vec<EqualizerPreset>,
     pub devices: Devices,
@@ -260,6 +263,7 @@ impl Default for MixerState {
             default_channel: "aux".into(),
             routes: BTreeMap::from([(SYSTEM_SOUNDS.into(), SYSTEM_CHANNEL.into())]),
             application_names: BTreeMap::new(),
+            application_levels: BTreeMap::new(),
             equalizer_presets: Vec::new(),
             devices: Devices::default(),
             monitor_volumes: BTreeMap::new(),
@@ -304,6 +308,23 @@ impl MixerState {
     /// Canal em que um programa toca: a rota dele ou o canal padrão.
     pub fn channel_for(&self, executable: &str) -> &str {
         self.routes.get(&executable.to_lowercase()).unwrap_or(&self.default_channel)
+    }
+
+    /// Volume próprio de um programa, que multiplica o do canal dele.
+    pub fn application_level(&self, executable: &str) -> Level {
+        self.application_levels.get(&executable.to_lowercase()).copied().unwrap_or(Level::FULL)
+    }
+
+    /// Nome dado pelo usuário ou, sem ele, o do executável: `Discord` para `discord.exe`.
+    pub(crate) fn application_label(&self, executable: &str) -> String {
+        if let Some(name) = self.application_names.get(executable) {
+            return name.clone();
+        }
+        if executable == SYSTEM_SOUNDS {
+            return "Sons do sistema".into();
+        }
+        let mut letters = executable.strip_suffix(".exe").unwrap_or(executable).chars();
+        letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
     }
 
     /// Ganho final de um canal numa mixagem.

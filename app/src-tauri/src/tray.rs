@@ -1,8 +1,8 @@
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::App;
+use tauri::{App, AppHandle};
 
-use crate::window;
+use crate::{panel, window};
 
 const OPEN: &str = "open";
 const QUIT: &str = "quit";
@@ -23,19 +23,27 @@ pub fn create(app: &App) -> tauri::Result<()> {
             QUIT => app.exit(0),
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                window::show_main(tray.app_handle());
-            }
-        });
+        .on_tray_icon_event(|tray, event| answer(tray.app_handle(), event));
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
     Ok(())
+}
+
+/// Um clique abre ou fecha o painel de volumes; dois abrem o mixer.
+fn answer(app: &AppHandle, event: TrayIconEvent) {
+    match event {
+        TrayIconEvent::Click { button: MouseButton::Left, button_state, position, .. } => {
+            match button_state {
+                MouseButtonState::Down => panel::press(app),
+                MouseButtonState::Up => panel::release(app, position),
+            }
+        }
+        TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => {
+            panel::hide(app);
+            window::show_main(app);
+        }
+        _ => {}
+    }
 }

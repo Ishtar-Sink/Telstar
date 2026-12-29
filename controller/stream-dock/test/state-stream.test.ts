@@ -26,8 +26,9 @@ describe("conexão com o mixer", () => {
     server.publish((state) => (state.master.monitor.volume = 0.3));
     await waitUntil(() => client.snapshot?.state.master.monitor.volume === 0.3);
     await new Promise((resolve) => setTimeout(resolve, 700));
-    // As duas listas são pedidas juntas e podem chegar em qualquer ordem.
+    // As três listas são pedidas juntas e podem chegar em qualquer ordem.
     expect(server.requests.map(({ url }) => url).sort()).toEqual([
+      "/v1/applications",
       "/v1/devices",
       "/v1/equalizer-presets",
       "/v1/events",

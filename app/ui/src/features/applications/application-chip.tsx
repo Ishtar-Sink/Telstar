@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { useMixerActions } from '../../shared/backend-context';
 import type { Channel } from '../../shared/contract';
+import { percent } from '../../shared/format';
 import { AnchoredMenu } from '../../shared/ui/anchored-menu';
 import styles from './application-chip.module.css';
 import { startApplicationDrag } from './application-drag';
@@ -21,7 +22,8 @@ interface ApplicationChipProps {
 export function ApplicationChip({ application, channelId, destinations }: ApplicationChipProps) {
   const { execute } = useMixerActions();
   const [isRenaming, setRenaming] = useState(false);
-  const { executable, displayName, originalName, active, hasOwnRoute } = application;
+  const { executable, displayName, originalName, active, hasOwnRoute, level } = application;
+  const volume = level.muted ? 'Mudo' : level.volume < 1 ? percent(level.volume) : null;
   const route = (channel: string | null) =>
     void execute({ type: 'routeApplication', executable, channel });
 
@@ -56,12 +58,13 @@ export function ApplicationChip({ application, channelId, destinations }: Applic
         className={styles.root}
         draggable={canMove}
         onDragStart={(event) => startApplicationDrag(event, executable)}
-        label={`${displayName}${active ? '' : ', sem som agora'}: opções`}
+        label={`${displayName}${active ? '' : ', sem som agora'}${volume ? `, ${volume}` : ''}: opções`}
         title={`${displayName}: arraste para outro canal ou clique para ver as opções`}
         trigger={
           <>
             <span className={styles.dot} aria-hidden="true" />
             <span className={styles.name}>{displayName}</span>
+            {volume ? <span className={styles.volume}>{volume}</span> : null}
           </>
         }
         triggerClassName={active ? styles.trigger : `${styles.trigger} ${styles.inactive}`}

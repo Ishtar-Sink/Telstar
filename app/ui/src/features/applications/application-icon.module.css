@@ -1,0 +1,9 @@
+.root {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--space) * 6);
+  height: calc(var(--space) * 6);
+  color: var(--text-muted);
+  object-fit: contain;
+}

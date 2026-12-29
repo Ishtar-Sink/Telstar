@@ -9,7 +9,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::{stream, Stream, StreamExt};
 use serde_json::{json, Value};
-use telstar_core::{built_in_presets, AudioDevice, Command, EqualizerPreset, MixerState};
+use telstar_core::{
+    built_in_presets, AudioApplication, AudioDevice, Command, EqualizerPreset, MixerState,
+};
 use tokio::sync::broadcast::{self, error::RecvError};
 
 use crate::{CommandOrigin, MixerService};
@@ -25,6 +27,7 @@ pub fn router(service: Arc<MixerService>) -> Router {
         .route("/v1/health", get(health))
         .route("/v1/state", get(state))
         .route("/v1/devices", get(devices))
+        .route("/v1/applications", get(applications))
         .route("/v1/equalizer-presets", get(equalizer_presets))
         .route("/v1/commands", post(execute))
         .route("/v1/events", get(events))
@@ -51,6 +54,10 @@ async fn devices(State(service): Service) -> Result<Json<Vec<AudioDevice>>, ApiE
         .map_err(|failure| error(StatusCode::INTERNAL_SERVER_ERROR, failure))?
         .map(Json)
         .map_err(|failure| error(StatusCode::INTERNAL_SERVER_ERROR, failure))
+}
+
+async fn applications(State(service): Service) -> Json<Vec<AudioApplication>> {
+    Json(service.engine().applications())
 }
 
 async fn equalizer_presets() -> Json<Vec<EqualizerPreset>> {

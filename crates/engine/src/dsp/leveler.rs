@@ -3,7 +3,7 @@
 //! Mede o volume percebido (LUFS, ITU-R BS.1770) e caminha até o ganho que o levaria ao alvo. A
 //! força diz quanto desse ganho vale: 0 não toca no som e 1 deixa tudo no mesmo nível.
 
-use super::smoothed_gain::SmoothedGain;
+use super::{smoothed_gain::SmoothedGain, tail::cut_tail};
 use crate::frame::{Frame, SAMPLE_RATE};
 
 const TARGET_LUFS: f32 = -20.0;
@@ -70,6 +70,7 @@ impl Leveler {
             if self.until_update == 0 {
                 self.until_update = STEP;
                 self.update_correction();
+                self.cut_tails();
                 let target = decibels_to_gain(self.correction_db * strength);
                 self.gain_step = (target - self.gain) / STEP as f32;
                 if strength == 0.0 && self.gain_step.abs() < 1e-6 {
@@ -91,6 +92,13 @@ impl Leveler {
             .sum();
         self.fast += self.fast_rate * (energy - self.fast);
         self.slow += self.slow_rate * (energy - self.slow);
+    }
+
+    fn cut_tails(&mut self) {
+        for filter in &mut self.weighting {
+            cut_tail(filter.shelf.iter_mut().chain(&mut filter.high_pass));
+        }
+        cut_tail([&mut self.fast, &mut self.slow]);
     }
 
     fn update_correction(&mut self) {
@@ -179,6 +187,17 @@ mod tests {
     fn the_meter_reads_the_reference_tone() {
         // 1 kHz a 0 dBFS nos dois lados: 0 LUFS, pela BS.1770.
         assert!((measured(&tone(-23.0, 1000)) + 23.0).abs() < 0.2);
+    }
+
+    #[test]
+    fn silence_empties_the_filters_instead_of_slowing_them_down() {
+        let mut leveler = Leveler::default();
+        run(&mut leveler, tone(-12.0, 500), 0.5);
+        run(&mut leveler, vec![[0.0; 2]; milliseconds(30_000)], 0.5);
+        for KWeighting { shelf, high_pass } in &leveler.weighting {
+            assert_eq!((shelf, high_pass), (&[0.0; 2], &[0.0; 2]));
+        }
+        assert_eq!((leveler.fast, leveler.slow), (0.0, 0.0));
     }
 
     #[test]

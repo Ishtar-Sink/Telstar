@@ -3845,7 +3845,7 @@ dependencies = [
 
 [[package]]
 name = "telstar"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "serde",
  "tauri",
@@ -3862,7 +3862,7 @@ dependencies = [
 
 [[package]]
 name = "telstar-core"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3871,10 +3871,11 @@ dependencies = [
 
 [[package]]
 name = "telstar-engine"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "bytemuck",
  "nnnoiseless",
+ "png",
  "realfft",
  "rtrb",
  "telstar-core",
@@ -3888,7 +3889,7 @@ dependencies = [
 
 [[package]]
 name = "telstar-guardian"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3901,7 +3902,7 @@ dependencies = [
 
 [[package]]
 name = "telstar-service"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "axum",
  "futures-util",

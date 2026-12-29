@@ -6,6 +6,7 @@ mod events;
 mod guardian;
 mod logging;
 mod overlay;
+mod panel;
 mod tray;
 mod window;
 
@@ -29,7 +30,7 @@ fn main() -> ExitCode {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, arguments, _| answer(app, arguments)))
         .invoke_handler(commands::handler())
-        .on_window_event(window::hide_instead_of_closing)
+        .on_window_event(window::handle_event)
         .setup(|app| setup(app))
         .build(tauri::generate_context!());
 
@@ -77,11 +78,14 @@ fn setup(app: &mut App) -> SetupResult<()> {
     app.manage(server);
     app.manage(service.clone());
 
+    panel::create_window(app)?;
     tray::create(app)?;
     overlay::create_windows(app)?;
     events::forward(app.handle().clone(), service);
 
-    if !std::env::args().any(|argument| argument == "--hidden") {
+    if std::env::args().any(|argument| argument == "--hidden") {
+        window::hide_main(app.handle());
+    } else {
         window::show_main(app.handle());
     }
     Ok(())

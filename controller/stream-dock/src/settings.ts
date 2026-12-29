@@ -11,6 +11,9 @@ export const DEFAULT_SETTINGS = {
   "output-device": { mode: "fixed", device: "", alternateDevice: "" },
   "input-device": { mode: "fixed", device: "", alternateDevice: "" },
   equalizer: { target: "", mode: "fixed", preset: "", presets: [] },
+  leveling: { target: "", strength: 60 },
+  "microphone-processing": { control: "suppression" },
+  "channel-lock": { target: "" },
 } as const;
 
 export type ActionName = keyof typeof DEFAULT_SETTINGS;

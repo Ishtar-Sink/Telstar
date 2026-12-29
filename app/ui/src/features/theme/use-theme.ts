@@ -15,6 +15,13 @@ export function useTheme(): ThemeControl {
     return followSystemTheme(() => choice);
   }, [choice]);
 
+  useEffect(() => {
+    // Só chega quando outra janela do app trocou o tema.
+    const onStorage = () => setChoice(readThemeChoice());
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const choose = useCallback((next: ThemeChoice) => {
     saveThemeChoice(next);
     setChoice(next);

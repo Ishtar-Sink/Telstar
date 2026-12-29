@@ -79,7 +79,10 @@ pub struct LevelPeak {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Meters {
     pub master: LevelPeak,
+    /// Depois do volume do canal e antes do geral.
     pub channels: BTreeMap<ChannelId, LevelPeak>,
+    /// Pico de cada programa depois do volume dele e antes do canal, pela chave das rotas.
+    pub applications: BTreeMap<String, f32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +105,9 @@ pub trait AudioEngine: Send + Sync {
     fn status(&self) -> EngineStatus;
 
     fn applications(&self) -> Vec<AudioApplication>;
+
+    /// Ícone do programa, em PNG. `None` se ele está fechado ou não tem ícone.
+    fn application_icon(&self, executable: &str) -> Option<Vec<u8>>;
 
     fn meters(&self) -> Meters;
 

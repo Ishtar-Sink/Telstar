@@ -1,8 +1,9 @@
-import { Headphones, Radio, Volume2, VolumeX } from 'lucide-react';
+import { Headphones, Radio, VolumeX } from 'lucide-react';
 
 import { useMixerActions } from '../../shared/backend-context';
 import type { Level, Mix } from '../../shared/contract';
 import { useOptimisticValue } from '../../shared/hooks/use-optimistic-value';
+import { MuteButton } from '../../shared/ui/mute-button';
 import { Fader } from '../fader/fader';
 import { MIX_TEXTS } from './mixes';
 import styles from './mix-column.module.css';
@@ -47,16 +48,7 @@ export function MixColumn({ target, name, mix, level, locked, silenced }: MixCol
         locked={locked}
         onVolumeChange={(volume) => execute({ type: 'setVolume', target, mix, volume })}
       />
-      <button
-        type="button"
-        className={styles.mute}
-        aria-pressed={muted.value}
-        aria-label={`Silenciar ${label}`}
-        title={muted.value ? 'Reativar o som' : 'Silenciar'}
-        onClick={() => muted.change(!muted.latest())}
-      >
-        {muted.value ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
-      </button>
+      <MuteButton label={label} muted={muted} className={styles.mute} />
     </div>
   );
 }

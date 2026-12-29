@@ -2,6 +2,9 @@
 export const MASTER_TARGET = "master";
 export const MASTER_LABEL = "Geral";
 
+/** Chave dos sons do próprio Windows, que não vêm de um executável. */
+export const SYSTEM_SOUNDS = "system-sounds";
+
 export type MixSelection = "monitor" | "stream" | "both";
 
 export interface Level {
@@ -24,6 +27,8 @@ export interface Channel {
   locked?: boolean;
   /** Ausente num app anterior à 0.2.0. `preset` é `null` num ajuste feito à mão. */
   equalizer?: { preset: string | null };
+  /** Força do nivelador, de 0 a 1. Ausente num app anterior à 0.5.0. */
+  leveling?: number;
 }
 
 export interface EqualizerPreset {
@@ -31,11 +36,25 @@ export interface EqualizerPreset {
   name: string;
 }
 
+/** O comando leva as configurações inteiras; as que o plugin não usa passam intactas. */
+export interface MicrophoneProcessing {
+  noiseSuppression: boolean;
+  suppressionModel?: "light" | "advanced";
+  gateEnabled: boolean;
+}
+
 export interface MixerState {
   master: MixLevels;
   channels: Channel[];
   /** Os ajustes salvos pelo usuário. */
   equalizerPresets?: EqualizerPreset[];
+  /** Nomes dados pelo usuário aos programas, por executável. */
+  applicationNames?: Record<string, string>;
+  /** Só os programas fora de 100%. Ausente num app anterior à 0.6.0. */
+  applicationLevels?: Record<string, Level>;
+  /** Canal escolhido para cada programa. */
+  routes?: Record<string, string>;
+  microphone: MicrophoneProcessing;
   devices: {
     sink: string | null;
     monitor: string | null;
@@ -51,6 +70,12 @@ export interface AudioDevice {
   direction: "output" | "input";
 }
 
+/** Programa aberto que usa o som. */
+export interface AudioApplication {
+  executable: string;
+  displayName: string;
+}
+
 /** Papéis que o controlador pode trocar; os cabos são assunto do app. */
 export type SwitchableRole = "monitor" | "microphone";
 
@@ -60,11 +85,21 @@ export type LevelCommand =
   | { type: "setMuted"; target: string; mix: MixSelection; muted: boolean }
   | { type: "toggleMuted"; target: string; mix: MixSelection };
 
+/** O volume de um programa é um só, igual nas duas mixagens. */
+export type ApplicationCommand =
+  | { type: "setApplicationVolume"; executable: string; volume: number }
+  | { type: "adjustApplicationVolume"; executable: string; delta: number }
+  | { type: "toggleApplicationMuted"; executable: string };
+
 export type EqualizerCommand =
   | { type: "applyEqualizerPreset"; channel: string; preset: string }
   | { type: "cycleEqualizerPreset"; channel: string; presets: string[] };
 
 export type Command =
   | LevelCommand
+  | ApplicationCommand
   | EqualizerCommand
+  | { type: "setLeveling"; channel: string; strength: number }
+  | { type: "setChannelLocked"; id: string; locked: boolean }
+  | { type: "setMicrophoneProcessing"; settings: MicrophoneProcessing }
   | { type: "setDevice"; role: SwitchableRole; device: string };

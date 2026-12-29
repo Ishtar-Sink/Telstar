@@ -87,13 +87,17 @@ fn health_needs_the_sink_and_the_monitor() {
 }
 
 #[test]
-fn state_and_devices_are_served() {
+fn state_devices_and_applications_are_served() {
     let api = Api::new();
     let state: MixerState = serde_json::from_str(&api.get("/v1/state").body).unwrap();
     assert_eq!(state, MixerState::default());
     assert_eq!(
         api.get("/v1/devices").json(),
         json!([{"id": "speakers", "name": "Caixas", "direction": "output"}])
+    );
+    assert_eq!(
+        api.get("/v1/applications").json(),
+        json!([{"executable": "discord.exe", "displayName": "Discord", "active": true}])
     );
 }
 

@@ -1,8 +1,17 @@
-import { SYSTEM_SOUNDS, type AudioApplication, type MixerState } from '../../shared/contract';
+import {
+  FULL_LEVEL,
+  SYSTEM_SOUNDS,
+  type AudioApplication,
+  type Level,
+  type MixerState,
+} from '../../shared/contract';
 
 export interface ChannelApplication extends AudioApplication {
+  /** Fechado, só aparece por ter uma rota. */
+  isOpen: boolean;
   /** Tem canal escolhido pelo usuário, em vez de seguir o padrão. */
   hasOwnRoute: boolean;
+  level: Level;
   /** Nome que o programa informa, sem o apelido dado pelo usuário. */
   originalName: string;
 }
@@ -10,7 +19,7 @@ export interface ChannelApplication extends AudioApplication {
 /** Programas de cada canal. Os que têm rota e estão fechados aparecem como inativos. */
 export function groupApplications(
   applications: AudioApplication[],
-  { routes, applicationNames, defaultChannel, channels }: MixerState,
+  { routes, applicationNames, applicationLevels, defaultChannel, channels }: MixerState,
 ): Map<string, ChannelApplication[]> {
   const groups = new Map<string, ChannelApplication[]>(channels.map(({ id }) => [id, []]));
   const running = new Set(applications.map(({ executable }) => executable));
@@ -24,7 +33,14 @@ export function groupApplications(
     const displayName = applicationNames[executable] ?? originalName;
     groups
       .get(route ?? defaultChannel)
-      ?.push({ ...application, displayName, originalName, hasOwnRoute: route !== undefined });
+      ?.push({
+        ...application,
+        displayName,
+        originalName,
+        level: applicationLevels[executable] ?? FULL_LEVEL,
+        isOpen: running.has(executable),
+        hasOwnRoute: route !== undefined,
+      });
   }
   for (const group of groups.values()) {
     group.sort(

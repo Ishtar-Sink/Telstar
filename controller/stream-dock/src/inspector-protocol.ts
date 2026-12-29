@@ -17,8 +17,12 @@ export interface OptionsMessage {
   /** Aviso a mostrar no topo, como o de app fechado. */
   notice: string;
   targets: TargetOption[];
+  /** Alvos que são programas, para as mesmas ações de volume. */
+  applications: Option[];
   /** Os canais, sem o geral. */
   channels: Option[];
+  /** Os canais que recebem programas. */
+  applicationChannels: Option[];
   presets: Option[];
   outputs: Option[];
   inputs: Option[];

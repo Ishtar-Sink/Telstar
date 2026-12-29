@@ -14,7 +14,9 @@ const OPTIONS: OptionsMessage = {
     { id: "game", name: "Jogo <b>", isMicrophone: false },
     { id: "mic", name: "Microfone", isMicrophone: true },
   ],
+  applications: [{ id: "app:discord.exe", name: "Discord" }],
   channels: [{ id: "game", name: "Jogo" }],
+  applicationChannels: [{ id: "game", name: "Jogo" }],
   presets: [
     { id: "flat", name: "Plano" },
     { id: "footsteps", name: "Passos" },
@@ -114,4 +116,27 @@ it("marca vários ajustes do equalizador e mantém o que não está na lista", (
   ]);
   for (const index of [1, 0, 2]) boxes()[index]!.click();
   expect(saved.at(-1)).toEqual({ target: "game", mode: "cycle", presets: ["flat", "footsteps"] });
+});
+
+it("oferece os programas à parte e esconde a mixagem, que não vale para eles", () => {
+  const { document, form, field, change, saved } = open("knob-volume");
+  form.showSettings({ target: "app:chrome.exe" });
+  form.showOptions(OPTIONS);
+  const mix = field("mix").closest("label")!;
+  expect(field("target").selectedOptions[0]!.textContent).toBe("Chrome (fechado)");
+  expect(mix.hidden).toBe(true);
+  expect(document.querySelector("optgroup")!.label).toBe("Programas");
+
+  change("target", "app:discord.exe");
+  expect(saved).toEqual([{ target: "app:discord.exe" }]);
+  change("target", "game");
+  expect(mix.hidden).toBe(false);
+});
+
+it.each(["leveling", "channel-lock", "microphone-processing"])("abre a configuração de %s", (page) => {
+  const { form, field } = open(page);
+  form.showSettings({});
+  form.showOptions(OPTIONS);
+  const name = page === "microphone-processing" ? "control" : "target";
+  expect(field(name).value).toBe(name === "control" ? "suppression" : "");
 });

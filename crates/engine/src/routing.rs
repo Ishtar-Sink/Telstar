@@ -64,8 +64,19 @@ impl SourceKind {
         }
     }
 
+    /// Volume próprio do programa. As outras fontes só têm o do canal.
+    fn own_gain(&self, state: &MixerState) -> f32 {
+        match self {
+            Self::Application(executable) => state.application_level(executable).gain(),
+            Self::Microphone | Self::MicrophoneTest => 1.0,
+        }
+    }
+
     fn gain(&self, state: &MixerState, output: Output) -> f32 {
-        let mix_gain = |mix| self.channel(state).map_or(0.0, |channel| state.gain(channel, mix));
+        let mix_gain = |mix| {
+            let channel = self.channel(state).map_or(0.0, |channel| state.gain(channel, mix));
+            channel * self.own_gain(state)
+        };
         match (output, self) {
             // Quem testa quer ouvir mesmo com o próprio microfone mudo nas caixas.
             (Output::Monitor, Self::MicrophoneTest) => state.master.get(Mix::Monitor).gain(),
@@ -77,16 +88,13 @@ impl SourceKind {
         }
     }
 
-    /// Sem o geral: com ele baixo ou mudo, a barra do canal continua mostrando que há som.
-    fn meter_gain(&self, state: &MixerState, output: Output) -> f32 {
-        let level = |mix| self.channel(state).map_or(0.0, |it| it.levels.get(mix).gain());
-        match (output, self) {
-            (Output::Monitor, Self::MicrophoneTest) => 1.0,
-            (Output::Stream, Self::MicrophoneTest) => 0.0,
-            (Output::Monitor, _) => level(Mix::Monitor),
-            (Output::Stream, _) => level(Mix::Stream),
-            // Nenhuma barra mostra o microfone virtual.
-            (Output::VirtualMicrophone, _) => 0.0,
+    /// Quanto da fonte aparece na barra de um canal. Sem o geral: com ele baixo ou mudo, a barra
+    /// continua mostrando que há som.
+    fn meter_gain(&self, channel: &Channel, mix: Mix) -> f32 {
+        match (self, mix) {
+            (Self::MicrophoneTest, Mix::Monitor) => 1.0,
+            (Self::MicrophoneTest, Mix::Stream) => 0.0,
+            _ => channel.levels.get(mix).gain(),
         }
     }
 }
@@ -95,7 +103,6 @@ impl SourceKind {
 #[derive(Debug, Default)]
 pub struct SourceControl {
     gains: [AtomicF32; 3],
-    meter_gains: [AtomicF32; 3],
     equalizer: [AtomicF32; BAND_COUNT],
     equalizer_headroom: AtomicF32,
     leveling: AtomicF32,
@@ -110,15 +117,6 @@ impl SourceControl {
 
     pub fn set_gain(&self, output: Output, gain: f32) {
         self.gains[output as usize].store(gain);
-    }
-
-    /// Quanto da fonte aparece na barra do canal dela.
-    pub fn meter_gain(&self, output: Output) -> f32 {
-        self.meter_gains[output as usize].load()
-    }
-
-    pub fn set_meter_gain(&self, output: Output, gain: f32) {
-        self.meter_gains[output as usize].store(gain);
     }
 
     pub fn equalizer(&self) -> Tuning {
@@ -148,6 +146,7 @@ impl SourceControl {
         self.capture_gaps.load(Relaxed)
     }
 
+    /// Pico antes de qualquer volume.
     pub fn peak(&self, output: Output) -> &PeakMeter {
         &self.peaks[output as usize]
     }
@@ -175,7 +174,6 @@ impl Table {
                 gain = gain.min(control.gain(output));
             }
             control.set_gain(output, gain);
-            control.set_meter_gain(output, kind.meter_gain(&self.state, output));
         }
     }
 
@@ -228,27 +226,34 @@ impl Routing {
         self.masters[output as usize].clone()
     }
 
-    /// Picos desde a leitura anterior. Um canal com vários programas mostra o mais alto deles.
+    /// Picos desde a leitura anterior. Um canal com vários programas mostra o mais alto deles, e um
+    /// programa com vários processos também.
     pub fn take_meters(&self) -> Meters {
         let table = self.table();
+        let state = &table.state;
         let silent = |channel: &Channel| (channel.id.clone(), LevelPeak::default());
-        let mut channels: BTreeMap<_, _> = table.state.channels.iter().map(silent).collect();
+        let mut channels: BTreeMap<_, _> = state.channels.iter().map(silent).collect();
+        let mut applications = BTreeMap::new();
         for (kind, control) in &table.sources {
-            let peak = LevelPeak {
-                monitor: control.peak(Output::Monitor).take(),
-                stream: control.peak(Output::Stream).take(),
-            };
-            let channel = kind.channel(&table.state).and_then(|it| channels.get_mut(&it.id));
-            if let Some(channel) = channel {
-                channel.monitor = channel.monitor.max(peak.monitor);
-                channel.stream = channel.stream.max(peak.stream);
+            let own_gain = kind.own_gain(state);
+            let monitor = control.peak(Output::Monitor).take() * own_gain;
+            let stream = control.peak(Output::Stream).take() * own_gain;
+            if let SourceKind::Application(executable) = kind {
+                let peak: &mut f32 = applications.entry(executable.clone()).or_default();
+                *peak = peak.max(monitor).max(stream);
+            }
+            if let Some(channel) = kind.channel(state) {
+                let shown = channels.entry(channel.id.clone()).or_default();
+                let gain = |mix| kind.meter_gain(channel, mix);
+                shown.monitor = shown.monitor.max(monitor * gain(Mix::Monitor));
+                shown.stream = shown.stream.max(stream * gain(Mix::Stream));
             }
         }
         let master = LevelPeak {
             monitor: self.masters[Output::Monitor as usize].take(),
             stream: self.masters[Output::Stream as usize].take(),
         };
-        Meters { master, channels }
+        Meters { master, channels, applications }
     }
 
     fn table(&self) -> MutexGuard<'_, Table> {
@@ -375,14 +380,41 @@ mod tests {
         state.apply(Command::SetMuted { target, mix, muted: true }).unwrap();
         routing.apply(&state);
         let control = routing.add_source(application("game.exe"));
-        for output in [Output::Monitor, Output::Stream] {
-            assert_eq!((control.gain(output), control.meter_gain(output)), (0.0, 0.125));
-        }
+        let play = || {
+            for output in [Output::Monitor, Output::Stream] {
+                assert_eq!(control.gain(output), 0.0);
+                control.peak(output).record(0.8);
+            }
+            routing.take_meters().channels["aux"]
+        };
+        assert_eq!(play(), LevelPeak { monitor: 0.1, stream: 0.1 });
 
         let (target, mix) = ("aux".into(), MixSelection::Stream);
         state.apply(Command::SetMuted { target, mix, muted: true }).unwrap();
         routing.apply(&state);
-        assert_eq!(control.meter_gain(Output::Stream), 0.0, "o mudo do canal zera a barra dele");
+        assert_eq!(play().stream, 0.0, "o mudo do canal zera a barra dele");
+    }
+
+    #[test]
+    fn the_volume_of_a_program_multiplies_its_channel_in_both_mixes() {
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        set_volume(&mut state, MASTER, 1.0);
+        set_volume(&mut state, "aux", 0.5);
+        let (executable, volume) = ("game.exe".into(), 0.5);
+        state.apply(Command::SetApplicationVolume { executable, volume }).unwrap();
+        routing.apply(&state);
+        let quiet = routing.add_source(application("game.exe"));
+        let other = routing.add_source(application("zen.exe"));
+        for output in [Output::Monitor, Output::Stream] {
+            assert_eq!((quiet.gain(output), other.gain(output)), (0.015625, 0.125));
+        }
+
+        quiet.peak(Output::Monitor).record(0.8);
+        let meters = routing.take_meters();
+        assert_eq!(meters.applications["game.exe"], 0.1, "a barra dele não conta o canal");
+        assert_eq!(meters.applications["zen.exe"], 0.0);
+        assert_eq!(meters.channels["aux"].monitor, 0.0125);
     }
 
     #[test]
@@ -399,6 +431,9 @@ mod tests {
     #[test]
     fn meters_group_sources_by_channel_and_reset_on_read() {
         let routing = Routing::default();
+        let mut state = MixerState::default();
+        set_volume(&mut state, "aux", 1.0);
+        routing.apply(&state);
         let quiet = routing.add_source(application("a.exe"));
         let loud = routing.add_source(application("b.exe"));
         quiet.peak(Output::Stream).record(0.2);

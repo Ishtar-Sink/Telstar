@@ -23,6 +23,13 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
   this.removeAttribute('open');
 };
 
+// Sem layout no jsdom, não há tamanho a observar.
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 afterEach(() => cleanup());
 
 // O jsdom não implementa a rolagem; a lista do seletor da Vega a chama ao abrir.

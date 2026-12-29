@@ -20,21 +20,21 @@ export function buildManifest(product, version) {
     {
       name: "knob-volume",
       label: "Volume no botão giratório",
-      tooltip: "Gire para mudar o volume de um canal e aperte para silenciar.",
+      tooltip: "Gire para mudar o volume de um canal ou programa e aperte para silenciar.",
       controller: "Knob",
       images: ["speaker", "speaker-muted"],
     },
     {
       name: "mute",
-      label: "Silenciar canal",
-      tooltip: "Liga e desliga o som de um canal.",
+      label: "Silenciar canal ou programa",
+      tooltip: "Liga e desliga o som de um canal ou programa.",
       controller: "Keypad",
       images: ["speaker", "speaker-muted"],
     },
     {
       name: "set-volume",
       label: "Definir volume",
-      tooltip: "Leva um canal a um volume fixo.",
+      tooltip: "Leva um canal ou programa a um volume fixo.",
       controller: "Keypad",
       images: ["fader", "fader-active"],
     },
@@ -58,6 +58,27 @@ export function buildManifest(product, version) {
       tooltip: "Usa um ajuste do equalizador num canal ou alterna entre vários.",
       controller: "Keypad",
       images: ["equalizer", "equalizer-active"],
+    },
+    {
+      name: "leveling",
+      label: "Nivelar volume",
+      tooltip: "Liga e desliga o nivelador de volume de um canal.",
+      controller: "Keypad",
+      images: ["leveling", "leveling-active"],
+    },
+    {
+      name: "microphone-processing",
+      label: "Tratamento do microfone",
+      tooltip: "Controla a redução de ruído e o silêncio entre falas.",
+      controller: "Keypad",
+      images: ["microphone-processing", "microphone-processing-active"],
+    },
+    {
+      name: "channel-lock",
+      label: "Bloquear volume",
+      tooltip: "Bloqueia e libera o volume de um canal.",
+      controller: "Keypad",
+      images: ["channel-lock", "channel-lock-active"],
     },
   ];
   return {

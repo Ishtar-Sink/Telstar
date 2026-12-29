@@ -8,8 +8,8 @@
   <body>
     <p id="notice" class="notice" role="status" hidden></p>
     <form data-action="set-volume">
-      <label class="field"><span>Canal</span><select data-setting="target" data-options="targets"></select></label>
-      <label class="field">
+      <label class="field"><span>Controlar</span><select data-setting="target" data-options="targets"></select></label>
+      <label class="field" data-channel-only>
         <span>Mixagem</span>
         <select data-setting="mix">
           <option value="monitor">Você (o que você ouve)</option>
@@ -18,6 +18,7 @@
         </select>
       </label>
       <label class="field"><span>Volume (0 a 100)</span><input type="number" data-setting="volume" min="0" max="100" step="1" /></label>
+      <p class="hint">O volume de um programa vale para Você e para a Live, e multiplica o do canal dele.</p>
     </form>
     <script src="inspector.js"></script>
   </body>

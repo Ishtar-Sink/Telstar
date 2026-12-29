@@ -175,7 +175,8 @@ impl OutputMixer {
     }
 }
 
-/// Soma a fonte em `mix` e devolve o pico para a barra do canal, sem o volume geral.
+/// Soma a fonte em `mix` e devolve o pico dela antes do ganho: as barras aplicam só os volumes que
+/// mostram.
 fn mix_input(
     input: &mut MixerInput,
     output: Output,
@@ -196,7 +197,7 @@ fn mix_input(
         sum[1] += right * gain;
         peak = peak.max(left.abs()).max(right.abs());
     }
-    peak * input.control.meter_gain(output)
+    peak
 }
 
 #[cfg(test)]
@@ -231,7 +232,6 @@ mod tests {
             let (writer, reader) = link();
             let control = Arc::new(SourceControl::default());
             control.set_gain(Output::Monitor, gain);
-            control.set_meter_gain(Output::Monitor, gain);
             assert!(self.port.attach(MixerInput::new(reader, control.clone(), Output::Monitor)));
             (writer, control)
         }
@@ -256,24 +256,23 @@ mod tests {
     }
 
     #[test]
-    fn sums_sources_with_their_gains_and_meters_after_the_gain() {
+    fn sums_sources_with_their_gains_and_meters_each_one_before_the_gain() {
         let mut bench = Bench::new();
         let (mut first, first_control) = bench.add(0.5);
         let (mut second, _) = bench.add(0.25);
         let block = bench.run(20, &mut [(&mut first, 0.4), (&mut second, 0.4)]);
         assert!((block[479][0] - 0.3).abs() < 1e-3);
-        assert!((first_control.peak(Output::Monitor).take() - 0.2).abs() < 1e-3);
+        assert!((first_control.peak(Output::Monitor).take() - 0.4).abs() < 1e-3);
         assert!((bench.meter.take() - 0.3).abs() < 1e-3);
     }
 
     #[test]
-    fn a_silent_master_does_not_hide_the_source_from_its_meter() {
+    fn a_silent_source_still_has_a_peak() {
         let mut bench = Bench::new();
         let (mut writer, control) = bench.add(0.0);
-        control.set_meter_gain(Output::Monitor, 0.5);
         let block = bench.run(20, &mut [(&mut writer, 0.4)]);
         assert_eq!(block[479][0], 0.0);
-        assert!((control.peak(Output::Monitor).take() - 0.2).abs() < 1e-3);
+        assert!((control.peak(Output::Monitor).take() - 0.4).abs() < 1e-3);
         assert_eq!(bench.meter.take(), 0.0);
     }
 

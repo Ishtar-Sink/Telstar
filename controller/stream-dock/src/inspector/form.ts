@@ -1,4 +1,5 @@
 import { defaultMix } from "../actions/level-target";
+import { executableName, readApplicationTarget } from "../mixer/applications";
 import type { Option, OptionsMessage } from "../inspector-protocol";
 import type { MixSelection } from "../mixer/types";
 import { DEFAULT_SETTINGS, readTextList, type ActionName, type RawSettings } from "../settings";
@@ -7,6 +8,12 @@ type Field = HTMLSelectElement | HTMLInputElement;
 type OptionSource = Exclude<keyof OptionsMessage, "event" | "notice">;
 
 const UNAVAILABLE = "Escolha salva (indisponível)";
+
+/** Um programa fechado e sem ajustes próprios não vem na lista do app. */
+function unavailableName(target: string): string {
+  const executable = readApplicationTarget(target);
+  return executable === undefined ? UNAVAILABLE : `${executableName(executable)} (fechado)`;
+}
 
 /** Formulário do inspetor: liga os campos marcados com `data-setting` às configurações da ação. */
 export class SettingsForm {
@@ -55,6 +62,9 @@ export class SettingsForm {
       if (!source) continue;
       const placeholder = source !== "targets" ? [{ id: "", name: "Escolha…" }] : [];
       field.replaceChildren(...[...placeholder, ...message[source]].map((it) => this.option(it)));
+      if (source === "targets" && message.applications.length > 0) {
+        field.append(this.optionGroup("Programas", message.applications));
+      }
       this.fill(field);
     }
     this.refillMix();
@@ -99,7 +109,7 @@ export class SettingsForm {
     const missing =
       field.dataset.options && ![...(field as HTMLSelectElement).options].some((it) => it.value === value);
     // A escolha salva continua visível mesmo fora da lista, para não parecer que virou outra.
-    if (missing) field.append(this.option({ id: value, name: UNAVAILABLE }));
+    if (missing) field.append(this.option({ id: value, name: unavailableName(value) }));
     field.value = value;
   }
 
@@ -123,6 +133,17 @@ export class SettingsForm {
       const [name = "", expected] = element.dataset.visibleWhen!.split("=");
       element.hidden = this.valueOf(name) !== expected;
     }
+    const isApplication = readApplicationTarget(this.valueOf("target")) !== undefined;
+    for (const element of this.form.querySelectorAll<HTMLElement>("[data-channel-only]")) {
+      element.hidden = isApplication;
+    }
+  }
+
+  private optionGroup(label: string, options: Option[]): HTMLOptGroupElement {
+    const group = this.document.createElement("optgroup");
+    group.label = label;
+    group.append(...options.map((it) => this.option(it)));
+    return group;
   }
 
   private option({ id, name }: Option): HTMLOptionElement {

@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 import type { Mix } from '../../shared/contract';
 import { percent } from '../../shared/format';
 import { useOptimisticValue } from '../../shared/hooks/use-optimistic-value';
+import { mixMeter } from '../meters/meter-painter';
 import { PeakMeter } from '../meters/peak-meter';
 import styles from './fader.module.css';
 import { useFaderGestures } from './use-fader-gestures';
@@ -30,7 +31,7 @@ export function Fader({
   onVolumeChange,
 }: FaderProps) {
   const control = useOptimisticValue(volume, onVolumeChange);
-  const { slider, thumb, handlers } = useFaderGestures(control, locked);
+  const { slider, thumb, handlers } = useFaderGestures(control, { locked });
   const shown = percent(control.value);
 
   return (
@@ -60,7 +61,7 @@ export function Fader({
             {locked ? <Lock size={12} aria-hidden="true" /> : null}
           </span>
         </div>
-        <PeakMeter target={target} mix={mix} />
+        <PeakMeter meter={mixMeter(target, mix)} />
       </div>
       <span className={styles.value} aria-hidden="true">
         {shown}

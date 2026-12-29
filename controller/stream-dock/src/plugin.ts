@@ -4,6 +4,7 @@ import type { HostCommand, HostEvent } from "./host/host-connection";
 import type { KeyDisplay } from "./host/key-display";
 import { buildOptions } from "./inspector-options";
 import type { Logger } from "./logger";
+import { isTurn } from "./mixer/command-queue";
 import type { MixerClient } from "./mixer/mixer-client";
 import type { Command } from "./mixer/types";
 import type { RawSettings } from "./settings";
@@ -19,7 +20,7 @@ interface OpenInspector {
   sentOptions: string;
 }
 
-type Mixer = Pick<MixerClient, "snapshot" | "execute" | "refreshDevices">;
+type Mixer = Pick<MixerClient, "snapshot" | "execute" | "refreshDevices" | "refreshApplications">;
 
 /** Liga os eventos do Stream Dock ao mixer e o estado do mixer às teclas visíveis. */
 export class Plugin {
@@ -112,15 +113,17 @@ export class Plugin {
   private execute(context: string, command: Command): void {
     this.mixer.execute(command).catch((error: unknown) => {
       this.logger.error(`Falha em ${command.type}: ${error}`);
-      if (command.type !== "adjustVolume") this.send({ event: "showAlert", context });
+      if (!isTurn(command)) this.send({ event: "showAlert", context });
     });
   }
 
   private openInspector(context: string, action: string): void {
     this.inspector = { context, action, sentOptions: "" };
     this.updateInspector();
-    // Um fone ligado há pouco precisa aparecer na lista.
-    if (this.mixer.snapshot) void this.mixer.refreshDevices();
+    // Um fone ligado ou um programa aberto há pouco precisa aparecer na lista.
+    if (!this.mixer.snapshot) return;
+    void this.mixer.refreshDevices();
+    void this.mixer.refreshApplications();
   }
 
   private updateInspector(): void {

@@ -1,7 +1,7 @@
 import { createServer, type IncomingHttpHeaders, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Command, MixerState } from "../src/mixer/types";
-import { createState, DEVICES, PRESETS } from "./fixtures";
+import type { ApplicationCommand, Command, MixerState } from "../src/mixer/types";
+import { APPLICATIONS, createState, DEVICES, PRESETS } from "./fixtures";
 
 /** API do mixer de mentira, com as mesmas recusas de `Host` e `Origin` da verdadeira. */
 export class FakeMixer {
@@ -34,6 +34,8 @@ export class FakeMixer {
         fail(response, 403, "pedido recusado");
       } else if (url === "/v1/devices") {
         reply(response, DEVICES);
+      } else if (url === "/v1/applications") {
+        reply(response, APPLICATIONS);
       } else if (url === "/v1/equalizer-presets") {
         reply(response, PRESETS);
       } else if (url === "/v1/events") {
@@ -111,7 +113,30 @@ function fail(response: ServerResponse, status: number, error: string): void {
   reply(response, { error }, status);
 }
 
+function applyToApplication(state: MixerState, command: ApplicationCommand): void {
+  const levels = (state.applicationLevels ??= {});
+  const level = (levels[command.executable] ??= { volume: 1, muted: false });
+  if (command.type === "toggleApplicationMuted") level.muted = !level.muted;
+  if (command.type === "setApplicationVolume") level.volume = command.volume;
+  if (command.type === "adjustApplicationVolume") {
+    level.volume = Math.min(1, Math.max(0, level.volume + command.delta));
+  }
+}
+
 function apply(state: MixerState, command: Command): void {
+  if ("executable" in command) return applyToApplication(state, command);
+  if (command.type === "setMicrophoneProcessing") {
+    state.microphone = command.settings;
+    return;
+  }
+  if (command.type === "setChannelLocked") {
+    state.channels.find(({ id }) => id === command.id)!.locked = command.locked;
+    return;
+  }
+  if (command.type === "setLeveling") {
+    state.channels.find(({ id }) => id === command.channel)!.leveling = command.strength;
+    return;
+  }
   if (command.type === "setDevice") {
     state.devices[command.role] = command.device;
     return;

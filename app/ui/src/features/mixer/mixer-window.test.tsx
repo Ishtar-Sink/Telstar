@@ -294,3 +294,10 @@ describe('avisos', () => {
     expect(await screen.findByText(/canal desconhecido: chat/)).toBeVisible();
   });
 });
+
+it('a etiqueta mostra o volume do programa que não está em 100%', async () => {
+  await openMixer('many');
+  expect(await screen.findByRole('button', { name: /^Spotify, 50%/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Discord, Mudo/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Path of Exile 2: opções/ })).toBeVisible();
+});

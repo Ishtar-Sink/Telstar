@@ -44,9 +44,12 @@ export function createWheelAccumulator(): (deltaY: number, volume: number) => nu
   };
 }
 
-/** Volume na posição do ponteiro; três casas bastam para um arraste sem degraus. */
-export function volumeAt(pointerY: number, track: { top: number; height: number }): number {
-  if (track.height === 0) return 0;
-  const volume = 1 - (pointerY - track.top) / track.height;
+/**
+ * Volume na posição do ponteiro, numa trilha que vai de `start` (0%) a `end` (100%). Três casas
+ * bastam para um arraste sem degraus.
+ */
+export function volumeAt(pointer: number, { start, end }: { start: number; end: number }): number {
+  if (start === end) return 0;
+  const volume = (pointer - start) / (end - start);
   return Math.round(clamp(volume, 0, 1) * 1000) / 1000;
 }

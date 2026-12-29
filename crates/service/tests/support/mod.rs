@@ -45,7 +45,15 @@ impl AudioEngine for FakeEngine {
     }
 
     fn applications(&self) -> Vec<AudioApplication> {
-        Vec::new()
+        vec![AudioApplication {
+            executable: "discord.exe".into(),
+            display_name: "Discord".into(),
+            active: true,
+        }]
+    }
+
+    fn application_icon(&self, _executable: &str) -> Option<Vec<u8>> {
+        None
     }
 
     fn meters(&self) -> Meters {

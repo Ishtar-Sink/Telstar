@@ -114,6 +114,27 @@ it("roda os ajustes do equalizador de um canal", async () => {
   }
 });
 
+it("controla um programa, o nivelador, o bloqueio e a redução de ruído", async () => {
+  const program = { target: "app:discord.exe" };
+  const channel = { target: "game" };
+  emit("willAppear", "knob-volume", "app", { settings: program });
+  await waitUntil(() => title("app") === "Discord\n100%");
+  emit("dialRotate", "knob-volume", "app", { settings: program, ticks: -5 });
+  await waitUntil(() => title("app") === "Discord\n90%");
+  emit("dialDown", "knob-volume", "app", { settings: program });
+  await waitUntil(() => title("app") === "Discord\nMudo" && state("app") === 1);
+
+  for (const [action, settings, expected] of [
+    ["leveling", channel, "Jogo\n60%"],
+    ["channel-lock", channel, "Jogo\nBloqueado"],
+    ["microphone-processing", {}, "Ruído\nOriginal"],
+  ] as const) {
+    emit("willAppear", action, action, { settings });
+    emit("keyDown", action, action, { settings });
+    await waitUntil(() => title(action) === expected);
+  }
+});
+
 it("nunca liga o retorno do microfone em Ambas e troca o microfone", async () => {
   const settings = { target: "mic", mix: "both" };
   const mic = () => mixer.state.channels[1]!.levels;

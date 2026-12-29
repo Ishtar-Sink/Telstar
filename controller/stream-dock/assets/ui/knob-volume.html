@@ -8,8 +8,8 @@
   <body>
     <p id="notice" class="notice" role="status" hidden></p>
     <form data-action="knob-volume">
-      <label class="field"><span>Canal</span><select data-setting="target" data-options="targets"></select></label>
-      <label class="field">
+      <label class="field"><span>Controlar</span><select data-setting="target" data-options="targets"></select></label>
+      <label class="field" data-channel-only>
         <span>Mixagem</span>
         <select data-setting="mix">
           <option value="monitor">Você (o que você ouve)</option>
@@ -19,7 +19,8 @@
       </label>
       <label class="field"><span>Passo (1 a 100)</span><input type="number" data-setting="step" min="1" max="100" step="1" /></label>
       <p class="hint">Gire para mudar o volume e aperte para silenciar.</p>
-      <p class="hint">No microfone, Live vale para a transmissão, o Discord e os jogos. Ambas silencia também o retorno da sua voz e, ao voltar, deixa o retorno mudo.</p>
+      <p class="hint" data-channel-only>No microfone, Live vale para a transmissão, o Discord e os jogos. Ambas silencia também o retorno da sua voz e, ao voltar, deixa o retorno mudo.</p>
+      <p class="hint">O volume de um programa vale para Você e para a Live, e multiplica o do canal dele.</p>
     </form>
     <script src="inspector.js"></script>
   </body>

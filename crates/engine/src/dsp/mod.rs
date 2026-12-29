@@ -9,3 +9,4 @@ pub mod leveler;
 pub mod limiter;
 pub mod resampler;
 pub mod smoothed_gain;
+pub mod tail;

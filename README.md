@@ -8,13 +8,14 @@ Mixer de som para Windows 11, com um volume para cada tipo de programa e duas mi
 
 - **Canais livres:** jogo, chat, mídia e quantos mais você criar. Cada programa entra no canal que você escolher, com o nome que você quiser.
 - **Modo live:** cada canal tem um volume para você e outro para a transmissão.
+- **Volume por programa:** clique no ícone ao lado do relógio e ajuste cada programa, canal e o volume geral sem abrir o mixer.
 - **Volume bloqueado:** trave o volume dos canais que nunca mudam, como o microfone. O mudo continua livre.
 - **Equalizador:** 31 faixas em cada canal, com ajustes prontos para jogos, música, filmes, vídeos e voz, e os que você salvar.
 - **Volume nivelado:** em cada canal, de 0 a 100%, reduz a diferença entre a fala baixa e a música alta.
 - **Microfone:** redução de ruído com dois tipos e força ajustável, silêncio entre falas e um mudo que vale também no Discord e no Teams. O teste grava 8 segundos e toca o antes e o depois.
 - **Aviso na tela:** mostra o volume ao mudar e avisa quando o microfone está mudo.
 - **Volta segura:** se o app fechar ou cair, um vigia baixa o volume e devolve o som às suas caixas. É opcional.
-- **Stream Dock:** plugin próprio para Ajazz AKP03E e MiraBox.
+- **Stream Dock:** plugin próprio para Ajazz AKP03E e MiraBox, com volume de canais e programas, equalizador, nivelamento e microfone.
 
 Sem conta, sem telemetria e sem anúncios. A API do app só atende o próprio computador.
 

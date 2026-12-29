@@ -1,16 +1,21 @@
+import { applicationName, readApplicationTarget } from "../mixer/applications";
+import type { MixerSnapshot } from "../mixer/mixer-client";
 import {
   MASTER_LABEL,
   MASTER_TARGET,
   type Command,
-  type MixerState,
+  type Level,
   type MixLevels,
   type MixSelection,
 } from "../mixer/types";
 import { readMix, readText, type RawSettings } from "../settings";
+import { shortenLine } from "./wrap-title";
 
-/** O canal e a mixagem que uma ação controla, já conferidos com o estado do mixer. */
+/** O que uma ação controla, já conferido com o estado do mixer: um canal, o geral ou um programa. */
 export interface LevelTarget {
   id: string;
+  /** Presente quando o alvo é um programa. */
+  executable?: string;
   label: string;
   levels: MixLevels;
   isMicrophone: boolean;
@@ -26,13 +31,19 @@ interface LevelDefaults {
   mix: MixSelection;
 }
 
-/** `undefined` quando o canal escolhido não existe mais. */
+const FULL_LEVEL: Level = { volume: 1, muted: false };
+
+/** `undefined` quando o canal não existe mais ou o app ainda não controla programas. */
 export function resolveLevelTarget(
   settings: RawSettings,
   defaults: LevelDefaults,
-  state: MixerState,
+  mixer: MixerSnapshot,
 ): LevelTarget | undefined {
   const id = readText(settings.target, defaults.target);
+  const executable = readApplicationTarget(id);
+  if (executable !== undefined) return resolveApplication(id, executable, mixer);
+
+  const { state } = mixer;
   const channel = state.channels.find((it) => it.id === id);
   if (!channel && id !== MASTER_TARGET) return undefined;
 
@@ -49,12 +60,33 @@ export function resolveLevelTarget(
   };
 }
 
+function resolveApplication(
+  id: string,
+  executable: string,
+  mixer: MixerSnapshot,
+): LevelTarget | undefined {
+  const { applicationLevels } = mixer.state;
+  if (!applicationLevels) return undefined;
+  const level = applicationLevels[executable] ?? FULL_LEVEL;
+  return {
+    id,
+    executable,
+    label: shortenLine(applicationName(mixer, executable)),
+    levels: { monitor: level, stream: level },
+    isMicrophone: false,
+    isLocked: false,
+    mix: "both",
+    shownMix: "both",
+  };
+}
+
 /** No microfone, a mixagem do usuário é o retorno da própria voz: só muda se ele a escolher. */
 export function defaultMix(mix: MixSelection, isMicrophone: boolean): MixSelection {
   return isMicrophone ? "stream" : mix;
 }
 
-export function toggleMute({ id, levels, isMicrophone, mix }: LevelTarget): Command {
+export function toggleMute({ id, executable, levels, isMicrophone, mix }: LevelTarget): Command {
+  if (executable !== undefined) return { type: "toggleApplicationMuted", executable };
   if (isMicrophone && mix === "both") {
     // Silencia tudo, mas ao voltar deixa o retorno mudo: ninguém pediu para ouvir a própria voz.
     return levels.stream.muted
@@ -62,4 +94,16 @@ export function toggleMute({ id, levels, isMicrophone, mix }: LevelTarget): Comm
       : { type: "setMuted", target: id, mix: "both", muted: true };
   }
   return { type: "toggleMuted", target: id, mix };
+}
+
+export function adjustVolume({ id, executable, mix }: LevelTarget, delta: number): Command {
+  return executable === undefined
+    ? { type: "adjustVolume", target: id, mix, delta }
+    : { type: "adjustApplicationVolume", executable, delta };
+}
+
+export function setVolumeTo({ id, executable, mix }: LevelTarget, volume: number): Command {
+  return executable === undefined
+    ? { type: "setVolume", target: id, mix, volume }
+    : { type: "setApplicationVolume", executable, volume };
 }

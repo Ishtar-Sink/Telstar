@@ -15,6 +15,8 @@ export interface Level {
   muted: boolean;
 }
 
+export const FULL_LEVEL: Level = { volume: 1, muted: false };
+
 export type MixLevels = Record<Mix, Level>;
 
 export type ChannelKind = 'application' | 'microphone';
@@ -123,6 +125,8 @@ export interface MixerState {
   routes: Record<string, string>;
   /** Nomes dados pelo usuário, com a mesma chave de `routes`. */
   applicationNames: Record<string, string>;
+  /** Volume e mudo de cada programa, com a mesma chave; ausente é 100%. */
+  applicationLevels: Record<string, Level>;
   /** Só os salvos pelo usuário; os prontos vêm de `getEqualizerPresets`. */
   equalizerPresets: EqualizerPreset[];
   devices: Devices;
@@ -160,6 +164,8 @@ export type LevelPeak = Record<Mix, number>;
 export interface Meters {
   master: LevelPeak;
   channels: Record<string, LevelPeak>;
+  /** Pico de cada programa depois do volume dele e antes do canal. */
+  applications: Record<string, number>;
 }
 
 export interface LevelFeedback {
@@ -184,6 +190,10 @@ export type Command =
   | { type: 'routeApplication'; executable: string; channel: string | null }
   | { type: 'setChannelLocked'; id: string; locked: boolean }
   | { type: 'renameApplication'; executable: string; name: string | null }
+  | { type: 'setApplicationVolume'; executable: string; volume: number }
+  | { type: 'adjustApplicationVolume'; executable: string; delta: number }
+  | { type: 'setApplicationMuted'; executable: string; muted: boolean }
+  | { type: 'toggleApplicationMuted'; executable: string }
   | { type: 'setEqualizerBands'; channel: string; bands: number[] }
   | { type: 'applyEqualizerPreset'; channel: string; preset: string }
   | { type: 'cycleEqualizerPreset'; channel: string; presets: string[] }

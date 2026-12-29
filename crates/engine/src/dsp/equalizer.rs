@@ -2,6 +2,7 @@ use std::{f32::consts::PI, sync::OnceLock};
 
 use telstar_core::{Bands, BAND_COUNT, BAND_FREQUENCIES};
 
+use super::tail::cut_tail;
 use crate::frame::{Frame, SAMPLE_RATE};
 
 /// Largura de um terço de oitava: cada faixa encosta na vizinha.
@@ -117,6 +118,7 @@ impl EqualizerFilter {
             self.headroom = step_towards(self.headroom, target.headroom);
             for band in self.bands.iter_mut().filter(|band| band.gain_db != 0.0) {
                 part.iter_mut().for_each(|frame| *frame = band.filter.process(*frame));
+                cut_tail(band.filter.memory.as_flattened_mut());
             }
             if self.headroom > 0.0 {
                 let gain = decibels_to_gain(-self.headroom);
@@ -225,6 +227,16 @@ mod tests {
         let mut block = tone(440.0);
         EqualizerFilter::default().process(&mut block, &Tuning::new(&flat()));
         assert_eq!(block, tone(440.0));
+    }
+
+    #[test]
+    fn silence_empties_the_filter_instead_of_slowing_it_down() {
+        let rock = built_in_presets().into_iter().find(|it| it.id == "rock").unwrap();
+        let tuning = Tuning::new(&rock.bands);
+        let mut filter = EqualizerFilter::default();
+        filter.process(&mut tone(440.0), &tuning);
+        (0..20).for_each(|_| filter.process(&mut vec![[0.0; 2]; LENGTH], &tuning));
+        assert!(filter.bands.iter().all(|band| band.filter.memory == [[0.0; 2]; 2]));
     }
 
     #[test]

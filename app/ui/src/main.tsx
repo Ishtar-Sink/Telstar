@@ -16,7 +16,7 @@ const label = currentWindowLabel();
 document.title = PRODUCT_NAME;
 document.documentElement.dataset.window = label;
 // A sobreposição fica por cima de jogos, então é sempre escura.
-applyTheme(label === 'main' ? readThemeChoice() : 'dark');
+applyTheme(label.startsWith('overlay') ? 'dark' : readThemeChoice());
 blockNativeContextMenu();
 
 const backend = await resolveBackend();

@@ -1,8 +1,10 @@
 import type { MixerBackend } from '../shared/backend';
 import {
+  FULL_LEVEL,
   MIXES,
   type AudioDevice,
   type EngineStatus,
+  type Level,
   type LevelFeedback,
   type LevelPeak,
   type Meters,
@@ -51,6 +53,7 @@ export function createDemoBackend({
     getState: async () => state,
     getDevices: async () => devices,
     getApplications: async () => DEMO_APPLICATIONS,
+    getApplicationIcon: async (executable) => demoIcon(executable),
     getStatus: async () => demoStatus(state, scenario),
     getMeters: async () => demoMeters(state, performance.now() / 1000),
     getEqualizerPresets: async () => DEMO_PRESETS,
@@ -63,6 +66,9 @@ export function createDemoBackend({
       return state;
     },
     hideVolumeOverlay: async () => {},
+    resizePanel: async () => {},
+    hidePanel: async () => {},
+    openMixer: async () => {},
     async onState(listener) {
       stateListeners.add(listener);
       return () => stateListeners.delete(listener);
@@ -93,7 +99,17 @@ function scenarioState(scenario: DemoScenario): MixerState {
         { name: 'Alertas', color: '#ef4444' },
         { name: 'Navegador de músicas', color: '#eab308' },
         { name: 'Sistema', color: '#64748b' },
-      ].reduce((current, channel) => applyCommand(current, { type: 'addChannel', ...channel }), state);
+      ].reduce(
+        (current, channel) => applyCommand(current, { type: 'addChannel', ...channel }),
+        applyCommand(
+          applyCommand(state, {
+            type: 'setApplicationVolume',
+            executable: 'spotify.exe',
+            volume: 0.5,
+          }),
+          { type: 'setApplicationMuted', executable: 'discord.exe', muted: true },
+        ),
+      );
     default:
       return state;
   }
@@ -119,8 +135,8 @@ function demoStatus(state: MixerState, scenario: DemoScenario): EngineStatus {
 const RHYTHMS: Record<string, number> = { game: 1.3, chat: 2.1, media: 3.4, mic: 1.7 };
 
 function demoMeters(state: MixerState, seconds: number): Meters {
-  const gain = (levels: MixLevels, mix: 'monitor' | 'stream') =>
-    levels[mix].muted ? 0 : levels[mix].volume ** 3;
+  const levelGain = ({ muted, volume }: Level) => (muted ? 0 : volume ** 3);
+  const gain = (levels: MixLevels, mix: 'monitor' | 'stream') => levelGain(levels[mix]);
   const channels: Record<string, LevelPeak> = {};
   const master: LevelPeak = { monitor: 0, stream: 0 };
 
@@ -136,7 +152,30 @@ function demoMeters(state: MixerState, seconds: number): Meters {
     }
     channels[channel.id] = peak;
   }
-  return { master, channels };
+  const applications = DEMO_APPLICATIONS.filter(({ active }) => active).map(({ executable }) => {
+    const level = state.applicationLevels[executable] ?? FULL_LEVEL;
+    const rhythm = RHYTHMS[state.routes[executable] ?? state.defaultChannel] ?? 1;
+    const source = 0.35 + 0.35 * Math.abs(Math.sin(seconds * rhythm)) + 0.25 * Math.random();
+    return [executable, source * levelGain(level)];
+  });
+  return { master, channels, applications: Object.fromEntries(applications) };
+}
+
+const ICON_COLORS: Record<string, string> = {
+  'discord.exe': '#5865f2',
+  'spotify.exe': '#1db954',
+  'zen.exe': '#d97757',
+  'pathofexile.exe': '#7c2d12',
+};
+
+/** Um quadrado com a inicial; o Steam fica sem ícone para mostrar o substituto. */
+function demoIcon(executable: string): string | null {
+  const color = ICON_COLORS[executable];
+  if (!color) return null;
+  const image = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32"
+    height="32" rx="7" fill="${color}"/><text x="16" y="23" text-anchor="middle" fill="#fff"
+    font-family="sans-serif" font-size="19" font-weight="700">${executable[0]!.toUpperCase()}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(image)}`;
 }
 
 function demoFeedback(state: MixerState, step: number): LevelFeedback {

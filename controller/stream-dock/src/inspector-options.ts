@@ -1,4 +1,5 @@
 import type { OptionsMessage } from "./inspector-protocol";
+import { applicationName, applicationTarget, knownApplications } from "./mixer/applications";
 import { physicalDevices } from "./mixer/devices";
 import type { MixerSnapshot } from "./mixer/mixer-client";
 import { MASTER_LABEL, MASTER_TARGET } from "./mixer/types";
@@ -12,7 +13,9 @@ export function buildOptions(mixer: MixerSnapshot | undefined): OptionsMessage {
       event: "options",
       notice,
       targets: [master],
+      applications: [],
       channels: [],
+      applicationChannels: [],
       presets: [],
       outputs: [],
       inputs: [],
@@ -27,11 +30,26 @@ export function buildOptions(mixer: MixerSnapshot | undefined): OptionsMessage {
     event: "options",
     notice: "",
     targets: [master, ...channels],
+    applications: listApplications(mixer),
     channels: channels.map(({ id, name }) => ({ id, name })),
+    applicationChannels: channels
+      .filter(({ isMicrophone }) => !isMicrophone)
+      .map(({ id, name }) => ({ id, name })),
     presets: mixer.presets.map(({ id, name }) => ({ id, name })),
     outputs: listDevices(mixer, "output"),
     inputs: listDevices(mixer, "input"),
   };
+}
+
+/** Vazia num app anterior à 0.6.0, que não controla programas. */
+function listApplications(mixer: MixerSnapshot) {
+  if (!mixer.state.applicationLevels) return [];
+  return knownApplications(mixer)
+    .map((executable) => ({
+      id: applicationTarget(executable),
+      name: applicationName(mixer, executable),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function listDevices(mixer: MixerSnapshot, direction: "output" | "input") {

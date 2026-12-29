@@ -133,6 +133,7 @@ export function createDemoState(): MixerState {
       'pathofexile.exe': 'game',
     },
     applicationNames: {},
+    applicationLevels: {},
     equalizerPresets: [],
     devices: { ...CONFIGURED_DEVICES },
     microphone: {

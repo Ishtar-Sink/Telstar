@@ -1,6 +1,6 @@
 import type { Logger } from "../src/logger";
 import type { MixerSnapshot } from "../src/mixer/mixer-client";
-import type { AudioDevice, EqualizerPreset, MixerState } from "../src/mixer/types";
+import type { AudioApplication, AudioDevice, EqualizerPreset, MixerState } from "../src/mixer/types";
 
 export const silentLogger: Logger = { info: () => {}, error: () => {} };
 
@@ -17,6 +17,8 @@ export function createState(): MixerState {
         kind: "application",
         levels: { monitor: level(0.7), stream: level(0.4) },
         equalizer: { preset: "flat" },
+        locked: false,
+        leveling: 0,
       },
       {
         id: "mic",
@@ -28,6 +30,10 @@ export function createState(): MixerState {
       },
     ],
     equalizerPresets: [{ id: "preset-1", name: "Meu som" }],
+    applicationNames: { "game.exe": "Meu jogo" },
+    applicationLevels: { "spotify.exe": level(0.5) },
+    routes: { "system-sounds": "game" },
+    microphone: { noiseSuppression: true, suppressionModel: "light", gateEnabled: false },
     devices: {
       sink: "cable-in",
       monitor: "phones",
@@ -50,6 +56,11 @@ export const DEVICES: AudioDevice[] = [
   { id: "headset-mic", name: "Microfone do Headset (CORSAIR VIRTUOSO)", direction: "input" },
 ];
 
+export const APPLICATIONS: AudioApplication[] = [
+  { executable: "discord.exe", displayName: "Discord" },
+  { executable: "spotify.exe", displayName: "Spotify" },
+];
+
 export const PRESETS: EqualizerPreset[] = [
   { id: "flat", name: "Plano" },
   { id: "footsteps", name: "Passos" },
@@ -59,7 +70,8 @@ export const PRESETS: EqualizerPreset[] = [
 export function createSnapshot(change: (state: MixerState) => void = () => {}): MixerSnapshot {
   const state = createState();
   change(state);
-  return { state, devices: DEVICES, presets: [...PRESETS, ...(state.equalizerPresets ?? [])] };
+  const presets = [...PRESETS, ...(state.equalizerPresets ?? [])];
+  return { state, devices: DEVICES, applications: APPLICATIONS, presets };
 }
 
 export async function waitUntil(condition: () => boolean, timeoutMs = 5000): Promise<void> {

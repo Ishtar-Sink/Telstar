@@ -3,16 +3,16 @@ import type { Command } from "../mixer/types";
 import { DEFAULT_SETTINGS, type RawSettings } from "../settings";
 import type { ControllerAction, KeyVisual } from "./action";
 import { resolveLevelTarget, toggleMute } from "./level-target";
-import { isMuted, MISSING_CHANNEL_VISUAL, muteText } from "./level-view";
+import { isMuted, missingTargetVisual, muteText } from "./level-view";
 
 const DEFAULTS = DEFAULT_SETTINGS.mute;
 
 export const mute: ControllerAction = {
   name: "mute",
 
-  render(settings: RawSettings, { state }: MixerSnapshot): KeyVisual {
-    const target = resolveLevelTarget(settings, DEFAULTS, state);
-    if (!target) return MISSING_CHANNEL_VISUAL;
+  render(settings: RawSettings, mixer: MixerSnapshot): KeyVisual {
+    const target = resolveLevelTarget(settings, DEFAULTS, mixer);
+    if (!target) return missingTargetVisual(settings);
     const muted = isMuted(target);
     const status = muteText(target);
     return {
@@ -22,8 +22,8 @@ export const mute: ControllerAction = {
     };
   },
 
-  press(settings: RawSettings, { state }: MixerSnapshot): Command | undefined {
-    const target = resolveLevelTarget(settings, DEFAULTS, state);
+  press(settings: RawSettings, mixer: MixerSnapshot): Command | undefined {
+    const target = resolveLevelTarget(settings, DEFAULTS, mixer);
     return target && toggleMute(target);
   },
 };

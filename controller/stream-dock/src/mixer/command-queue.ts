@@ -1,4 +1,4 @@
-import type { Command } from "./types";
+import type { Command, MixSelection } from "./types";
 
 type Send = (command: Command) => Promise<void>;
 
@@ -57,22 +57,34 @@ export class CommandQueue {
 
 function targetKey(command: Command): string {
   if (command.type === "setDevice") return `device:${command.role}`;
-  if ("channel" in command) return `equalizer:${command.channel}`;
-  return `level:${command.target}`;
+  if (command.type === "setMicrophoneProcessing") return "microphone";
+  if ("executable" in command) return `application:${command.executable}`;
+  if ("channel" in command) return `sound:${command.channel}`;
+  return `level:${"id" in command ? command.id : command.target}`;
+}
+
+type Turn = Extract<Command, { delta: number }>;
+
+export function isTurn(command: Command): command is Turn {
+  return "delta" in command;
+}
+
+function mixOf(command: Command): MixSelection | undefined {
+  return "mix" in command ? command.mix : undefined;
 }
 
 function findMergeable(entries: Entry[], command: Command): Entry | undefined {
-  if (command.type !== "adjustVolume") return undefined;
+  if (!isTurn(command)) return undefined;
   // Somar através de um volume fixo mudaria o resultado; através de um mudo, não.
   for (const entry of [...entries].reverse()) {
-    if (entry.command.type === "setVolume") return undefined;
-    if (entry.command.type === "adjustVolume" && entry.command.mix === command.mix) return entry;
+    if ("volume" in entry.command) return undefined;
+    if (isTurn(entry.command) && mixOf(entry.command) === mixOf(command)) return entry;
   }
   return undefined;
 }
 
 function sumDeltas(current: Command, added: Command): Command {
-  if (current.type !== "adjustVolume" || added.type !== "adjustVolume") return current;
+  if (!isTurn(current) || !isTurn(added)) return current;
   return { ...current, delta: roundDelta(current.delta + added.delta) };
 }
 
@@ -81,5 +93,5 @@ function roundDelta(delta: number): number {
 }
 
 function isNoop(command: Command): boolean {
-  return command.type === "adjustVolume" && command.delta === 0;
+  return isTurn(command) && command.delta === 0;
 }

@@ -1,7 +1,16 @@
+import { readApplicationTarget } from "../mixer/applications";
+import { readText, type RawSettings } from "../settings";
 import type { KeyVisual } from "./action";
 import type { LevelTarget } from "./level-target";
 
 export const MISSING_CHANNEL_VISUAL: KeyVisual = { title: "Canal\nremovido", state: 0 };
+export const OUTDATED_APP_VISUAL: KeyVisual = { title: "Atualize\no app", state: 0 };
+
+/** O que mostrar quando o alvo não pôde ser resolvido. */
+export function missingTargetVisual(settings: RawSettings): KeyVisual {
+  const isApplication = readApplicationTarget(readText(settings.target, "")) !== undefined;
+  return isApplication ? OUTDATED_APP_VISUAL : MISSING_CHANNEL_VISUAL;
+}
 
 /** Mudo só quando todas as mixagens mostradas estão mudas, a mesma regra do comando. */
 export function isMuted({ levels, shownMix }: LevelTarget): boolean {

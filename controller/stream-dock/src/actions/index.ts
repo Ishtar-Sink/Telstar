@@ -1,7 +1,10 @@
 import type { ControllerAction } from "./action";
+import { channelLock } from "./channel-lock";
 import { equalizer } from "./equalizer";
 import { inputDevice } from "./input-device";
 import { knobVolume } from "./knob-volume";
+import { leveling } from "./leveling";
+import { microphoneProcessing } from "./microphone-processing";
 import { mute } from "./mute";
 import { outputDevice } from "./output-device";
 import { setVolume } from "./set-volume";
@@ -13,6 +16,9 @@ const ACTIONS: ControllerAction[] = [
   outputDevice,
   inputDevice,
   equalizer,
+  leveling,
+  microphoneProcessing,
+  channelLock,
 ];
 
 /** Acha a ação pelo UUID completo que o host envia (`<plugin>.<ação>`). */

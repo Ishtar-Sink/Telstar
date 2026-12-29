@@ -3,11 +3,19 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import type { OptimisticValue } from '../../shared/hooks/use-optimistic-value';
 import { createWheelAccumulator, RESET_VOLUME, volumeAt, volumeForKey } from './fader-steps';
 
+interface GestureOptions {
+  locked: boolean;
+  orientation?: 'vertical' | 'horizontal';
+  /** Volume que o duplo clique restaura. */
+  resetVolume?: number;
+}
+
 /** Liga teclado, roda, arraste e duplo clique ao valor do controle, salvo se ele está bloqueado. */
 export function useFaderGestures(
   { latest, change, hold, release }: OptimisticValue<number>,
-  locked: boolean,
+  { locked, orientation = 'vertical', resetVolume = RESET_VOLUME }: GestureOptions,
 ) {
+  const isVertical = orientation === 'vertical';
   const slider = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   /** Distância entre o ponteiro e o centro do botão, para ele não pular ao ser agarrado. */
@@ -28,8 +36,14 @@ export function useFaderGestures(
     return () => element.removeEventListener('wheel', onWheel);
   }, [latest, change, locked]);
 
-  function moveTo(pointerY: number) {
-    const next = volumeAt(pointerY, slider.current!.getBoundingClientRect());
+  const pointerAt = (event: PointerEvent) => (isVertical ? event.clientY : event.clientX);
+
+  function moveTo(pointer: number) {
+    const { top, height, left, width } = slider.current!.getBoundingClientRect();
+    const track = isVertical
+      ? { start: top + height, end: top }
+      : { start: left, end: left + width };
+    const next = volumeAt(pointer, track);
     if (next !== latest()) change(next);
   }
 
@@ -39,15 +53,16 @@ export function useFaderGestures(
     hold();
     if (thumb.current?.contains(event.target as Node)) {
       const box = thumb.current.getBoundingClientRect();
-      grabOffset.current = event.clientY - (box.top + box.height / 2);
+      const center = isVertical ? box.top + box.height / 2 : box.left + box.width / 2;
+      grabOffset.current = pointerAt(event) - center;
     } else {
       grabOffset.current = 0;
-      moveTo(event.clientY);
+      moveTo(pointerAt(event));
     }
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (grabOffset.current !== null) moveTo(event.clientY - grabOffset.current);
+    if (grabOffset.current !== null) moveTo(pointerAt(event) - grabOffset.current);
   }
 
   function endDrag() {
@@ -74,7 +89,7 @@ export function useFaderGestures(
             onKeyDown,
             onPointerDown,
             onPointerMove,
-            onDoubleClick: () => change(RESET_VOLUME),
+            onDoubleClick: () => change(resetVolume),
           }),
       // Soltar vale sempre: o bloqueio pode chegar no meio de um arraste.
       onPointerUp: endDrag,

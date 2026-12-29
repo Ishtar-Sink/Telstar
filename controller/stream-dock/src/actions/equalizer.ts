@@ -2,7 +2,7 @@ import type { MixerSnapshot } from "../mixer/mixer-client";
 import type { Command } from "../mixer/types";
 import { DEFAULT_SETTINGS, readText, readTextList, type RawSettings } from "../settings";
 import type { ControllerAction, KeyVisual } from "./action";
-import { MISSING_CHANNEL_VISUAL } from "./level-view";
+import { MISSING_CHANNEL_VISUAL, OUTDATED_APP_VISUAL } from "./level-view";
 import { shortenLine } from "./wrap-title";
 
 const defaults = DEFAULT_SETTINGS.equalizer;
@@ -23,7 +23,7 @@ export const equalizer: ControllerAction = {
     const channel = state.channels.find(({ id }) => id === target);
     if (!channel) return MISSING_CHANNEL_VISUAL;
     // Um app anterior à 0.2.0 não tem equalizador.
-    if (!channel.equalizer) return { title: "Atualize\no app", state: 0 };
+    if (!channel.equalizer) return OUTDATED_APP_VISUAL;
 
     const chosen = chosenPresets(settings);
     if (chosen.length === 0) return { title: "Escolha\no ajuste", state: 0 };

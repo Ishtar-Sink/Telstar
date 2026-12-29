@@ -10,6 +10,9 @@ pub struct Level {
 }
 
 impl Level {
+    /// Não muda nada no som.
+    pub const FULL: Self = Self { volume: 1.0, muted: false };
+
     pub fn new(volume: f32) -> Self {
         Self { volume: clamp(volume), muted: false }
     }

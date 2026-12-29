@@ -85,6 +85,22 @@ pub enum Command {
         executable: String,
         name: Option<String>,
     },
+    /// Volume do programa nas duas mixagens, multiplicado pelo do canal dele.
+    SetApplicationVolume {
+        executable: String,
+        volume: f32,
+    },
+    AdjustApplicationVolume {
+        executable: String,
+        delta: f32,
+    },
+    SetApplicationMuted {
+        executable: String,
+        muted: bool,
+    },
+    ToggleApplicationMuted {
+        executable: String,
+    },
     /// Ajuste à mão: o canal deixa de seguir um ajuste salvo.
     SetEqualizerBands {
         channel: ChannelId,
@@ -183,6 +199,19 @@ impl MixerState {
             Command::SetMuted { target, mix, muted } => {
                 self.change_levels(&target, mix, |level| level.muted = muted).map(Some)
             }
+            Command::SetApplicationVolume { executable, volume } => {
+                Ok(Some(self.change_application(&executable, |level| level.set_volume(volume))))
+            }
+            Command::AdjustApplicationVolume { executable, delta } => {
+                let change = |level: &mut Level| level.set_volume(level.volume() + delta);
+                Ok(Some(self.change_application(&executable, change)))
+            }
+            Command::SetApplicationMuted { executable, muted } => {
+                Ok(Some(self.change_application(&executable, |level| level.muted = muted)))
+            }
+            Command::ToggleApplicationMuted { executable } => {
+                Ok(Some(self.change_application(&executable, |level| level.muted = !level.muted)))
+            }
             Command::ToggleMuted { target, mix } => {
                 let (mix, muted) = self.toggled(&target, mix)?;
                 self.change_levels(&target, mix, |level| level.muted = muted).map(Some)
@@ -276,7 +305,13 @@ impl MixerState {
             Command::SetVolume { .. }
             | Command::AdjustVolume { .. }
             | Command::SetMuted { .. }
-            | Command::ToggleMuted { .. } => unreachable!("níveis são tratados em apply"),
+            | Command::ToggleMuted { .. }
+            | Command::SetApplicationVolume { .. }
+            | Command::AdjustApplicationVolume { .. }
+            | Command::SetApplicationMuted { .. }
+            | Command::ToggleApplicationMuted { .. } => {
+                unreachable!("níveis são tratados em apply")
+            }
         }
         Ok(())
     }
@@ -304,6 +339,31 @@ impl MixerState {
             volume: shown.volume(),
             muted: shown.muted,
         })
+    }
+
+    fn change_application(
+        &mut self,
+        executable: &str,
+        change: impl FnOnce(&mut Level),
+    ) -> LevelFeedback {
+        let executable = executable.to_lowercase();
+        let mut level = self.application_level(&executable);
+        change(&mut level);
+        if level == Level::FULL {
+            self.application_levels.remove(&executable);
+        } else {
+            self.application_levels.insert(executable.clone(), level);
+        }
+        let channel = self.channel(self.channel_for(&executable));
+        let color = channel.map_or(MASTER_COLOR.into(), |channel| channel.color.clone());
+        LevelFeedback {
+            label: self.application_label(&executable),
+            color: self.overlay.volume_color.clone().unwrap_or(color),
+            mixes: Mix::ALL.to_vec(),
+            volume: level.volume(),
+            muted: level.muted,
+            target: executable,
+        }
     }
 
     /// Em que mixagens a alternância age e se ela silencia ou devolve o som.
@@ -743,6 +803,47 @@ mod tests {
         assert_eq!(rename(Some(" Meu jogo ")).unwrap().as_deref(), Some("Meu jogo"));
         assert_eq!(rename(Some(" ")), Err(CommandError::EmptyName));
         assert_eq!(rename(None).unwrap(), None);
+    }
+
+    #[test]
+    fn an_application_keeps_its_own_volume_until_it_is_full_again() {
+        let mut state = MixerState::default();
+        let channels = state.channels.clone();
+        let set_volume =
+            |volume| Command::SetApplicationVolume { executable: "Game.EXE".into(), volume };
+        let set_muted =
+            |muted| Command::SetApplicationMuted { executable: "game.exe".into(), muted };
+        assert_eq!(state.application_level("game.exe"), Level::FULL);
+
+        state.apply(set_volume(0.5)).unwrap();
+        state.apply(set_muted(true)).unwrap();
+        assert_eq!(state.application_level("GAME.exe").volume(), 0.5);
+        assert_eq!(state.application_level("game.exe").gain(), 0.0);
+
+        state.apply(set_muted(false)).unwrap();
+        state.apply(set_volume(1.0)).unwrap();
+        assert!(state.application_levels.is_empty());
+        assert_eq!(state.channels, channels);
+    }
+
+    #[test]
+    fn a_controller_turns_and_mutes_an_application() {
+        let mut state = MixerState::default();
+        let executable = || "Discord.exe".to_string();
+        let turn = |delta| Command::AdjustApplicationVolume { executable: executable(), delta };
+        let feedback = state.apply(turn(-0.25)).unwrap().unwrap();
+        assert_eq!((feedback.label.as_str(), feedback.volume), ("Discord", 0.75));
+        assert_eq!(feedback.color, state.channel("aux").unwrap().color);
+        state.apply(turn(-2.0)).unwrap();
+        assert_eq!(state.application_level("discord.exe").volume(), 0.0);
+
+        let rename =
+            Command::RenameApplication { executable: executable(), name: Some("Voz".into()) };
+        state.apply(rename).unwrap();
+        let toggle = Command::ToggleApplicationMuted { executable: executable() };
+        let feedback = state.apply(toggle.clone()).unwrap().unwrap();
+        assert_eq!((feedback.label.as_str(), feedback.muted), ("Voz", true));
+        assert!(!state.apply(toggle).unwrap().unwrap().muted);
     }
 
     #[test]

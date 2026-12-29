@@ -104,6 +104,12 @@ pub fn display_name(process: &ProcessInfo) -> String {
         .unwrap_or_else(|| file_stem(&process.executable))
 }
 
+/// Caminho do executável de um programa aberto, terminado em zero.
+pub fn image_path_of(executable: &str) -> Option<Vec<u16>> {
+    let processes = ProcessSnapshot::take().ok()?;
+    processes.find(|name| name == executable).into_iter().find_map(image_path)
+}
+
 fn file_stem(executable: &str) -> String {
     let stem = Path::new(executable).file_stem().and_then(|stem| stem.to_str());
     stem.unwrap_or(executable).into()

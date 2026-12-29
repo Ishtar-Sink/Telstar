@@ -6,6 +6,7 @@ mod error;
 mod format;
 mod graph;
 mod hidden_session;
+mod icon;
 mod managed_stream;
 mod process;
 mod render;
@@ -101,6 +102,10 @@ impl AudioEngine for WasapiEngine {
 
     fn applications(&self) -> Vec<AudioApplication> {
         self.shared.applications.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn application_icon(&self, executable: &str) -> Option<Vec<u8>> {
+        process::image_path_of(executable).and_then(|path| icon::read(&path))
     }
 
     fn meters(&self) -> Meters {

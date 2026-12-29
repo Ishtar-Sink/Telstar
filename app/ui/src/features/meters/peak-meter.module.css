@@ -5,12 +5,24 @@
   width: calc(var(--space) * 1.25);
   border-radius: var(--radius-pill);
   background: linear-gradient(
-    to top,
+    var(--meter-direction, to top),
     var(--chart-6) 0%,
     var(--chart-6) 70%,
     var(--chart-4) 88%,
     var(--chart-8) 100%
   );
+}
+
+.root[data-orientation='horizontal'] {
+  --meter-direction: to right;
+
+  display: block;
+  width: 100%;
+  height: calc(var(--space) * 0.75);
+}
+
+.root[data-orientation='horizontal'] .cover {
+  transform-origin: right;
 }
 
 .cover {

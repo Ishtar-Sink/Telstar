@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Configurações da ação</title>
+    <link rel="stylesheet" href="inspector.css" />
+  </head>
+  <body>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <form data-action="microphone-processing">
+      <label class="field">
+        <span>Ao apertar</span>
+        <select data-setting="control">
+          <option value="suppression">Ligar ou desligar a redução de ruído</option>
+          <option value="model">Alternar entre redução leve e avançada</option>
+          <option value="gate">Ligar ou desligar o silêncio entre falas</option>
+        </select>
+      </label>
+      <p class="hint" data-visible-when="control=model">Com a redução desligada, o primeiro toque a liga no tipo atual.</p>
+      <p class="hint">A força da redução e a sensibilidade ficam nas configurações do app.</p>
+    </form>
+    <script src="inspector.js"></script>
+  </body>
+</html>

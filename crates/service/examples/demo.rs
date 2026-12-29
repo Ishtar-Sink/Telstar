@@ -38,6 +38,10 @@ impl AudioEngine for SilentEngine {
         Vec::new()
     }
 
+    fn application_icon(&self, _executable: &str) -> Option<Vec<u8>> {
+        None
+    }
+
     fn meters(&self) -> Meters {
         Meters::default()
     }

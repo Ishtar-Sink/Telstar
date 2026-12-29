@@ -1,0 +1,57 @@
+.root {
+  --channel-color: var(--primary);
+
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--space) * 7);
+}
+
+.control {
+  flex: 1;
+  min-width: 0;
+}
+
+.names {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+
+.name,
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.root[data-title] .name {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* O mudo desta linha fica como está: ele é outro controle. */
+.root[data-silenced] .icon,
+.root[data-silenced] .control {
+  opacity: 0.45;
+}

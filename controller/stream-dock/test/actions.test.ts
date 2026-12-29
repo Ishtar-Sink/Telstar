@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { findAction } from "../src/actions";
+import { channelLock } from "../src/actions/channel-lock";
 import { equalizer } from "../src/actions/equalizer";
 import { knobVolume } from "../src/actions/knob-volume";
 import { inputDevice } from "../src/actions/input-device";
+import { leveling } from "../src/actions/leveling";
+import { microphoneProcessing } from "../src/actions/microphone-processing";
 import { mute } from "../src/actions/mute";
 import { outputDevice } from "../src/actions/output-device";
 import { setVolume } from "../src/actions/set-volume";
 import { wrapTitle } from "../src/actions/wrap-title";
 import { physicalDevices, shortDeviceName } from "../src/mixer/devices";
+import { buildOptions } from "../src/inspector-options";
 import { createSnapshot } from "./fixtures";
 
 const mixer = createSnapshot();
@@ -127,6 +131,117 @@ it("no canal bloqueado, o volume não muda e o mudo continua", () => {
   expect(knobVolume.rotate!(settings, locked, 3)).toBeUndefined();
   expect(setVolume.press(settings, locked)).toBeUndefined();
   expect(knobVolume.press(settings, locked)).toMatchObject({ type: "toggleMuted" });
+});
+
+describe("programas", () => {
+  const spotify = { target: "app:spotify.exe" };
+  const discord = { target: "app:discord.exe" };
+
+  it("mostra o volume próprio, que é 100% quando ninguém mexeu", () => {
+    expect(knobVolume.render(spotify, mixer)).toEqual({ title: "Spotify\n50%", state: 0 });
+    expect(knobVolume.render(discord, mixer).title).toBe("Discord\n100%");
+    expect(mute.render({ target: "app:game.exe" }, mixer).title).toBe("Meu jogo");
+    expect(mute.render({ target: "app:system-sounds" }, mixer).title).toBe("Sons do s…");
+    expect(setVolume.render({ ...spotify, volume: 50 }, mixer).state).toBe(1);
+  });
+
+  it("manda comandos de programa, sem mixagem", () => {
+    const executable = "spotify.exe";
+    expect(knobVolume.rotate!({ ...spotify, mix: "stream" }, mixer, -2)).toEqual({
+      type: "adjustApplicationVolume",
+      executable,
+      delta: -0.04,
+    });
+    expect(mute.press(spotify, mixer)).toEqual({ type: "toggleApplicationMuted", executable });
+    expect(setVolume.press({ ...spotify, volume: 30 }, mixer)).toEqual({
+      type: "setApplicationVolume",
+      executable,
+      volume: 0.3,
+    });
+  });
+
+  it("mostra o mudo e pede atualização num app antigo", () => {
+    const muted = createSnapshot((state) => {
+      state.applicationLevels = { "discord.exe": { volume: 1, muted: true } };
+    });
+    expect(mute.render(discord, muted)).toEqual({ title: "Discord\nMudo", state: 1 });
+    const old = createSnapshot((state) => delete state.applicationLevels);
+    expect(mute.render(discord, old).title).toBe("Atualize\no app");
+    expect(mute.press(discord, old)).toBeUndefined();
+    expect(buildOptions(old).applications).toEqual([]);
+  });
+
+  it("oferece os abertos e os que têm ajuste próprio, sem repetir", () => {
+    expect(buildOptions(mixer).applications.map(({ name }) => name)).toEqual([
+      "Discord",
+      "Meu jogo",
+      "Sons do sistema",
+      "Spotify",
+    ]);
+  });
+});
+
+describe("nivelar e bloquear o volume", () => {
+  const game = { target: "game" };
+
+  it("liga o nivelador com a força da tecla e o desliga", () => {
+    expect(leveling.render(game, mixer)).toEqual({ title: "Jogo\nDesligado", state: 0 });
+    const command = { type: "setLeveling", channel: "game" };
+    expect(leveling.press({ ...game, strength: 35 }, mixer)).toEqual({ ...command, strength: 0.35 });
+    const on = createSnapshot(({ channels }) => (channels[0]!.leveling = 0.8));
+    expect(leveling.render(game, on)).toEqual({ title: "Jogo\n80%", state: 1 });
+    expect(leveling.press(game, on)).toEqual({ ...command, strength: 0 });
+  });
+
+  it("bloqueia e libera", () => {
+    expect(channelLock.render(game, mixer)).toEqual({ title: "Jogo\nLivre", state: 0 });
+    const locked = createSnapshot(({ channels }) => (channels[0]!.locked = true));
+    expect(channelLock.render(game, locked)).toEqual({ title: "Jogo\nBloqueado", state: 1 });
+    expect(channelLock.press(game, locked)).toEqual({
+      type: "setChannelLocked",
+      id: "game",
+      locked: false,
+    });
+  });
+
+  it("orienta quando falta algo e não manda comando", () => {
+    const cases = [
+      [{}, "Escolha\no canal"],
+      [{ target: "sumiu" }, "Canal\nremovido"],
+      [{ target: "mic" }, "Atualize\no app"],
+    ] as const;
+    for (const [settings, title] of cases) {
+      expect(leveling.render(settings, mixer).title).toBe(title);
+      expect(leveling.press(settings, mixer)).toBeUndefined();
+    }
+  });
+});
+
+describe("tratamento do microfone", () => {
+  const { microphone } = mixer.state;
+  const type = "setMicrophoneProcessing";
+
+  it("liga e desliga a redução e o silêncio entre falas, sem mexer no resto", () => {
+    expect(microphoneProcessing.render({}, mixer)).toEqual({ title: "Ruído\nReduzido", state: 1 });
+    const settings = { ...microphone, noiseSuppression: false };
+    expect(microphoneProcessing.press({}, mixer)).toEqual({ type, settings });
+    expect(microphoneProcessing.press({ control: "gate" }, mixer)).toEqual({
+      type,
+      settings: { ...microphone, gateEnabled: true },
+    });
+  });
+
+  it("alterna o tipo e, desligada, primeiro liga", () => {
+    const control = { control: "model" };
+    expect(microphoneProcessing.render(control, mixer).title).toBe("Redução\nLeve");
+    expect(microphoneProcessing.press(control, mixer)).toEqual({
+      type,
+      settings: { ...microphone, suppressionModel: "advanced" },
+    });
+    const off = createSnapshot((state) => (state.microphone.noiseSuppression = false));
+    expect(microphoneProcessing.render(control, off)).toMatchObject({ state: 0 });
+    expect(microphoneProcessing.press(control, off)).toEqual({ type, settings: microphone });
+  });
 });
 
 describe("trocar a saída", () => {
