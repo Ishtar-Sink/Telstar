@@ -131,8 +131,8 @@ function demoMeters(state: MixerState, seconds: number): Meters {
       : 0;
     const peak: LevelPeak = { monitor: 0, stream: 0 };
     for (const mix of MIXES) {
-      peak[mix] = source * gain(channel.levels, mix) * gain(state.master, mix);
-      master[mix] = Math.min(1, master[mix] + peak[mix]);
+      peak[mix] = source * gain(channel.levels, mix);
+      master[mix] = Math.min(1, master[mix] + peak[mix] * gain(state.master, mix));
     }
     channels[channel.id] = peak;
   }

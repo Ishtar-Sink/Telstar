@@ -7,6 +7,11 @@
   min-width: 0;
 }
 
+/* O mudo do canal fica como está: ele é outro controle. */
+.root[data-silenced] > :not(.mute) {
+  opacity: 0.45;
+}
+
 .heading {
   display: inline-flex;
   align-items: center;

@@ -15,21 +15,26 @@ interface MixColumnProps {
   mix: Mix;
   level: Level;
   locked: boolean;
+  /** O geral está mudo ou em 0%: nada deste canal sai nesta mixagem. */
+  silenced: boolean;
 }
 
 /** Um controle e o mudo dele, para uma mixagem. */
-export function MixColumn({ target, name, mix, level, locked }: MixColumnProps) {
+export function MixColumn({ target, name, mix, level, locked, silenced }: MixColumnProps) {
   const { execute } = useMixerActions();
   const muted = useOptimisticValue(level.muted, (next) =>
     execute({ type: 'setMuted', target, mix, muted: next }),
   );
   const texts = MIX_TEXTS[mix];
-  const Icon = ICONS[mix];
+  const Icon = silenced ? VolumeX : ICONS[mix];
   const label = `${name} ${texts.suffix}`;
 
   return (
-    <div className={styles.root}>
-      <span className={styles.heading} title={texts.hint}>
+    <div className={styles.root} data-silenced={silenced || undefined}>
+      <span
+        className={styles.heading}
+        title={silenced ? 'Sem saída: o Geral está mudo ou em 0%.' : texts.hint}
+      >
         <Icon size={16} aria-hidden="true" />
         {texts.title}
       </span>

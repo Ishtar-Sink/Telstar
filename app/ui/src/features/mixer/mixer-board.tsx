@@ -34,6 +34,7 @@ export function MixerBoard({
           key={channel.id}
           channel={channel}
           channels={channels}
+          master={state.master}
           applications={groups.get(channel.id) ?? []}
           isDefault={channel.id === defaultChannel}
           onOpenEqualizer={() => onOpenEqualizer(channel.id)}
@@ -45,6 +46,7 @@ export function MixerBoard({
           key={channel.id}
           channel={channel}
           channels={channels}
+          master={state.master}
           processing={state.microphone}
           onOpenEqualizer={() => onOpenEqualizer(channel.id)}
           onOpenSettings={onOpenMicrophone}

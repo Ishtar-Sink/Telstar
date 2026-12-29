@@ -175,6 +175,7 @@ impl OutputMixer {
     }
 }
 
+/// Soma a fonte em `mix` e devolve o pico para a barra do canal, sem o volume geral.
 fn mix_input(
     input: &mut MixerInput,
     output: Output,
@@ -190,12 +191,12 @@ fn mix_input(
     let mut peak = 0f32;
     for (sum, frame) in mix.iter_mut().zip(scratch) {
         let gain = input.gain.advance();
-        let [left, right] = frame.map(|sample| sample * gain);
-        sum[0] += left;
-        sum[1] += right;
+        let [left, right] = *frame;
+        sum[0] += left * gain;
+        sum[1] += right * gain;
         peak = peak.max(left.abs()).max(right.abs());
     }
-    peak
+    peak * input.control.meter_gain(output)
 }
 
 #[cfg(test)]
@@ -230,6 +231,7 @@ mod tests {
             let (writer, reader) = link();
             let control = Arc::new(SourceControl::default());
             control.set_gain(Output::Monitor, gain);
+            control.set_meter_gain(Output::Monitor, gain);
             assert!(self.port.attach(MixerInput::new(reader, control.clone(), Output::Monitor)));
             (writer, control)
         }
@@ -262,6 +264,17 @@ mod tests {
         assert!((block[479][0] - 0.3).abs() < 1e-3);
         assert!((first_control.peak(Output::Monitor).take() - 0.2).abs() < 1e-3);
         assert!((bench.meter.take() - 0.3).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_silent_master_does_not_hide_the_source_from_its_meter() {
+        let mut bench = Bench::new();
+        let (mut writer, control) = bench.add(0.0);
+        control.set_meter_gain(Output::Monitor, 0.5);
+        let block = bench.run(20, &mut [(&mut writer, 0.4)]);
+        assert_eq!(block[479][0], 0.0);
+        assert!((control.peak(Output::Monitor).take() - 0.2).abs() < 1e-3);
+        assert_eq!(bench.meter.take(), 0.0);
     }
 
     #[test]

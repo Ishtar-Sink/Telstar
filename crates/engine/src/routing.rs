@@ -76,12 +76,26 @@ impl SourceKind {
             (Output::VirtualMicrophone, Self::Application(_)) => 0.0,
         }
     }
+
+    /// Sem o geral: com ele baixo ou mudo, a barra do canal continua mostrando que há som.
+    fn meter_gain(&self, state: &MixerState, output: Output) -> f32 {
+        let level = |mix| self.channel(state).map_or(0.0, |it| it.levels.get(mix).gain());
+        match (output, self) {
+            (Output::Monitor, Self::MicrophoneTest) => 1.0,
+            (Output::Stream, Self::MicrophoneTest) => 0.0,
+            (Output::Monitor, _) => level(Mix::Monitor),
+            (Output::Stream, _) => level(Mix::Stream),
+            // Nenhuma barra mostra o microfone virtual.
+            (Output::VirtualMicrophone, _) => 0.0,
+        }
+    }
 }
 
 /// O que a linha de áudio e o resto do motor dividem sobre uma fonte.
 #[derive(Debug, Default)]
 pub struct SourceControl {
     gains: [AtomicF32; 3],
+    meter_gains: [AtomicF32; 3],
     equalizer: [AtomicF32; BAND_COUNT],
     equalizer_headroom: AtomicF32,
     leveling: AtomicF32,
@@ -96,6 +110,15 @@ impl SourceControl {
 
     pub fn set_gain(&self, output: Output, gain: f32) {
         self.gains[output as usize].store(gain);
+    }
+
+    /// Quanto da fonte aparece na barra do canal dela.
+    pub fn meter_gain(&self, output: Output) -> f32 {
+        self.meter_gains[output as usize].load()
+    }
+
+    pub fn set_meter_gain(&self, output: Output, gain: f32) {
+        self.meter_gains[output as usize].store(gain);
     }
 
     pub fn equalizer(&self) -> Tuning {
@@ -152,6 +175,7 @@ impl Table {
                 gain = gain.min(control.gain(output));
             }
             control.set_gain(output, gain);
+            control.set_meter_gain(output, kind.meter_gain(&self.state, output));
         }
     }
 
@@ -340,6 +364,25 @@ mod tests {
         let control = routing.add_source(SourceKind::Microphone);
         assert_eq!(control.gain(Output::Stream), 0.0);
         assert_eq!(control.gain(Output::VirtualMicrophone), 1.0);
+    }
+
+    #[test]
+    fn the_channel_meter_ignores_the_master() {
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        set_volume(&mut state, "aux", 0.5);
+        let (target, mix) = (MASTER.into(), MixSelection::Both);
+        state.apply(Command::SetMuted { target, mix, muted: true }).unwrap();
+        routing.apply(&state);
+        let control = routing.add_source(application("game.exe"));
+        for output in [Output::Monitor, Output::Stream] {
+            assert_eq!((control.gain(output), control.meter_gain(output)), (0.0, 0.125));
+        }
+
+        let (target, mix) = ("aux".into(), MixSelection::Stream);
+        state.apply(Command::SetMuted { target, mix, muted: true }).unwrap();
+        routing.apply(&state);
+        assert_eq!(control.meter_gain(Output::Stream), 0.0, "o mudo do canal zera a barra dele");
     }
 
     #[test]

@@ -47,6 +47,17 @@ describe('controles independentes', () => {
     expect(screen.getByRole('button', { name: 'Silenciar Chat na live' })).toBePressed();
     expect(screen.getByRole('button', { name: 'Silenciar Chat para você' })).not.toBePressed();
   });
+
+  it('avisa nos canais quando o geral corta a mixagem', async () => {
+    const { user } = await openMixer();
+    const warning = /^Sem saída/;
+    expect(screen.queryByTitle(warning)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Silenciar Geral na live' }));
+    const chat = within(screen.getByRole('region', { name: 'Chat' }));
+    expect(await chat.findAllByTitle(warning)).toHaveLength(1);
+    expect(within(screen.getByRole('region', { name: 'Geral' })).queryByTitle(warning)).toBeNull();
+    expect(chat.getByRole('button', { name: 'Silenciar Chat na live' })).not.toBePressed();
+  });
 });
 
 describe('volume bloqueado', () => {
