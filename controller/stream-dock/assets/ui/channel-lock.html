@@ -9,7 +9,15 @@
     <p id="notice" class="notice" role="status" hidden></p>
     <form data-action="channel-lock">
       <label class="field"><span>Canal</span><select data-setting="target" data-options="channels"></select></label>
-      <p class="hint">Com o volume bloqueado, nenhum controle muda o volume do canal. O mudo continua funcionando.</p>
+      <label class="field">
+        <span>Mixagem</span>
+        <select data-setting="mix">
+          <option value="monitor">Você (o que você ouve)</option>
+          <option value="stream">Live (o que a transmissão ouve)</option>
+          <option value="both">Ambas</option>
+        </select>
+      </label>
+      <p class="hint">Nenhum controle muda o volume na mixagem bloqueada. O mudo continua funcionando.</p>
     </form>
     <script src="inspector.js"></script>
   </body>

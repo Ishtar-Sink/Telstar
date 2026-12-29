@@ -12,6 +12,8 @@ export type MixSelection = "monitor" | "stream" | "both";
 export interface Level {
   volume: number;
   muted: boolean;
+  /** Volume bloqueado; o mudo continua livre. Ausente num app anterior à 0.8.0. */
+  locked?: boolean;
 }
 
 export interface MixLevels {
@@ -25,8 +27,6 @@ export interface Channel {
   color: string;
   kind: "application" | "microphone";
   levels: MixLevels;
-  /** Volume bloqueado; o mudo continua livre. Ausente num app anterior à 0.2.0. */
-  locked?: boolean;
   /** Ausente num app anterior à 0.2.0. `preset` é `null` num ajuste feito à mão. */
   equalizer?: { preset: string | null };
   /** Força do nivelador, de 0 a 1. Ausente num app anterior à 0.5.0. */
@@ -87,7 +87,8 @@ export type LevelCommand =
   | { type: "setVolume"; target: string; mix: MixSelection; volume: number }
   | { type: "adjustVolume"; target: string; mix: MixSelection; delta: number }
   | { type: "setMuted"; target: string; mix: MixSelection; muted: boolean }
-  | { type: "toggleMuted"; target: string; mix: MixSelection };
+  | { type: "toggleMuted"; target: string; mix: MixSelection }
+  | { type: "setVolumeLocked"; target: string; mix: MixSelection; locked: boolean };
 
 /** O volume de um programa é um só, igual nas duas mixagens. */
 export type ApplicationCommand =
@@ -104,6 +105,5 @@ export type Command =
   | ApplicationCommand
   | EqualizerCommand
   | { type: "setLeveling"; channel: string; strength: number }
-  | { type: "setChannelLocked"; id: string; locked: boolean }
   | { type: "setMicrophoneProcessing"; settings: MicrophoneProcessing }
   | { type: "setDevice"; role: SwitchableRole; device: string };

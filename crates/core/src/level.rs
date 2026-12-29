@@ -7,14 +7,17 @@ use crate::Mix;
 pub struct Level {
     volume: f32,
     pub muted: bool,
+    /// Segura o volume; o mudo continua livre. Só vale para os canais e o geral.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 impl Level {
     /// Não muda nada no som.
-    pub const FULL: Self = Self { volume: 1.0, muted: false };
+    pub const FULL: Self = Self { volume: 1.0, muted: false, locked: false };
 
     pub fn new(volume: f32) -> Self {
-        Self { volume: clamp(volume), muted: false }
+        Self { volume: clamp(volume), muted: false, locked: false }
     }
 
     pub fn volume(&self) -> f32 {

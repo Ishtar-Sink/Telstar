@@ -2,6 +2,7 @@ import {
   CALLS,
   FULL_LEVEL,
   MASTER,
+  MIXES,
   type Channel,
   type Command,
   type Equalizer,
@@ -19,14 +20,12 @@ type CommandOf<T extends Command['type']> = Extract<Command, { type: T }>;
 export function applyCommand(state: MixerState, command: Command): MixerState {
   switch (command.type) {
     case 'setVolume':
-      requireUnlocked(state, command.target);
-      return changeLevels(state, command, (level) => ({
+      return changeLevels(state, unlocked(state, command), (level) => ({
         ...level,
         volume: clamp(command.volume, 0, 1),
       }));
     case 'adjustVolume':
-      requireUnlocked(state, command.target);
-      return changeLevels(state, command, (level) => ({
+      return changeLevels(state, unlocked(state, command), (level) => ({
         ...level,
         volume: clamp(level.volume + command.delta, 0, 1),
       }));
@@ -34,6 +33,8 @@ export function applyCommand(state: MixerState, command: Command): MixerState {
       return changeLevels(state, command, (level) => ({ ...level, muted: command.muted }));
     case 'toggleMuted':
       return toggleMuted(state, command);
+    case 'setVolumeLocked':
+      return changeLevels(state, command, (level) => ({ ...level, locked: command.locked }));
     case 'addChannel':
       return addChannel(state, command);
     case 'updateChannel':
@@ -47,8 +48,6 @@ export function applyCommand(state: MixerState, command: Command): MixerState {
       return { ...state, defaultChannel: command.id };
     case 'routeApplication':
       return routeApplication(state, command);
-    case 'setChannelLocked':
-      return updateById(state, command.id, { locked: command.locked });
     case 'renameApplication':
       return renameApplication(state, command);
     case 'setApplicationVolume':
@@ -147,9 +146,16 @@ function toggleMuted(state: MixerState, { target, mix }: CommandOf<'toggleMuted'
   return changeLevels(state, { target, mix }, (level) => ({ ...level, muted }));
 }
 
-function requireUnlocked(state: MixerState, target: string): void {
-  const channel = state.channels.find(({ id }) => id === target);
-  if (channel?.locked) throw new Error(`o volume do canal ${channel.name} está bloqueado`);
+/** Das mixagens pedidas, as que podem mudar de volume. */
+function unlocked(
+  state: MixerState,
+  { target, mix }: { target: string; mix: MixSelection },
+): { target: string; mix: MixSelection } {
+  const channel = target === MASTER ? null : findChannel(state, target);
+  const levels = channel?.levels ?? state.master;
+  const free = MIXES.filter((each) => (mix === 'both' || mix === each) && !levels[each].locked);
+  if (free.length === 0) throw new Error(`o volume de ${channel?.name ?? 'Geral'} está bloqueado`);
+  return { target, mix: free.length === 2 ? 'both' : free[0]! };
 }
 
 function updateById(state: MixerState, id: string, change: Partial<Channel>): MixerState {
@@ -223,7 +229,6 @@ function addChannel(state: MixerState, { name, color }: CommandOf<'addChannel'>)
     color,
     kind: 'application',
     levels: levels(0.7, 0.7),
-    locked: false,
     equalizer: flatEqualizer(),
     leveling: 0,
   };

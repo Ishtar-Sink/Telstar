@@ -73,9 +73,11 @@ Uma janela que consulta o motor só se esconde por `window::hide`, que esconde t
 - Geral e canais mudam só a mixagem `monitor`. Só entram os programas que passam pelo Telstar.
 - Os ícones vêm do executável (`crates/engine/src/wasapi/icon.rs`).
 
-## Canal bloqueado
+## Volume bloqueado
 
-Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados com 422. O mudo, o geral e o volume dos programas dele continuam livres. O bloqueio muda por `setChannelLocked`.
+Cada mixagem de um canal ou do geral tem o próprio bloqueio, em `Level::locked`, que muda por `setVolumeLocked`. `setVolume` e `adjustVolume` pulam a mixagem bloqueada; se todas as pedidas estiverem bloqueadas, o comando é recusado com 422. O mudo e o volume dos programas continuam livres. A troca da saída ainda restaura o volume geral daquela saída.
+
+Até a 0.7.0, o bloqueio valia para o canal inteiro. Ao abrir um estado salvo assim, o serviço bloqueia as duas mixagens.
 
 ## Nivelador de volume
 

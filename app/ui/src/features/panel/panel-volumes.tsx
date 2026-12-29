@@ -55,6 +55,9 @@ export function PanelVolumes({ state, devices, applications }: PanelVolumesProps
           onMutedChange={(muted) =>
             execute({ type: 'setMuted', target: MASTER, mix: 'monitor', muted })
           }
+          onLockedChange={(locked) =>
+            void execute({ type: 'setVolumeLocked', target: MASTER, mix: 'monitor', locked })
+          }
         />
       </section>
       {groups.map(({ channel, open }) => (

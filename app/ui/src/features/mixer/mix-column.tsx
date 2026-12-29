@@ -15,13 +15,12 @@ interface MixColumnProps {
   name: string;
   mix: Mix;
   level: Level;
-  locked: boolean;
   /** O geral está mudo ou em 0%: nada deste canal sai nesta mixagem. */
   silenced: boolean;
 }
 
 /** Um controle e o mudo dele, para uma mixagem. */
-export function MixColumn({ target, name, mix, level, locked, silenced }: MixColumnProps) {
+export function MixColumn({ target, name, mix, level, silenced }: MixColumnProps) {
   const { execute } = useMixerActions();
   const muted = useOptimisticValue(level.muted, (next) =>
     execute({ type: 'setMuted', target, mix, muted: next }),
@@ -45,8 +44,9 @@ export function MixColumn({ target, name, mix, level, locked, silenced }: MixCol
         mix={mix}
         volume={level.volume}
         muted={muted.value}
-        locked={locked}
+        locked={level.locked}
         onVolumeChange={(volume) => execute({ type: 'setVolume', target, mix, volume })}
+        onLockedChange={(locked) => void execute({ type: 'setVolumeLocked', target, mix, locked })}
       />
       <MuteButton label={label} muted={muted} className={styles.mute} />
     </div>

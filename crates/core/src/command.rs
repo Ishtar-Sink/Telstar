@@ -51,6 +51,12 @@ pub enum Command {
         target: String,
         mix: MixSelection,
     },
+    /// Os comandos de volume pulam a mixagem bloqueada e são recusados se não sobrar nenhuma.
+    SetVolumeLocked {
+        target: String,
+        mix: MixSelection,
+        locked: bool,
+    },
     AddChannel {
         name: String,
         color: String,
@@ -69,11 +75,6 @@ pub enum Command {
     },
     SetDefaultChannel {
         id: ChannelId,
-    },
-    /// Com o canal bloqueado, os comandos de volume dele são recusados.
-    SetChannelLocked {
-        id: ChannelId,
-        locked: bool,
     },
     /// Sem `channel`, o programa volta para o canal padrão.
     RouteApplication {
@@ -164,8 +165,8 @@ pub enum CommandError {
     NotAnApplicationChannel(String),
     #[error("o canal {0} não pode ser removido")]
     ProtectedChannel(String),
-    #[error("o volume do canal {0} está bloqueado")]
-    LockedChannel(String),
+    #[error("o volume de {0} está bloqueado")]
+    LockedVolume(String),
     #[error("ajuste de equalizador desconhecido: {0}")]
     UnknownPreset(String),
     #[error("nome vazio")]
@@ -188,11 +189,11 @@ impl MixerState {
     pub fn apply(&mut self, command: Command) -> Result<Option<LevelFeedback>, CommandError> {
         match command {
             Command::SetVolume { target, mix, volume } => {
-                self.require_unlocked(&target)?;
+                let mix = self.unlocked(&target, mix)?;
                 self.change_levels(&target, mix, |level| level.set_volume(volume)).map(Some)
             }
             Command::AdjustVolume { target, mix, delta } => {
-                self.require_unlocked(&target)?;
+                let mix = self.unlocked(&target, mix)?;
                 self.change_levels(&target, mix, |level| level.set_volume(level.volume() + delta))
                     .map(Some)
             }
@@ -234,9 +235,11 @@ impl MixerState {
                 self.require_application_channel(&id)?;
                 self.default_channel = id;
             }
-            Command::SetChannelLocked { id, locked } => {
-                let position = self.position(&id)?;
-                self.channels[position].locked = locked;
+            Command::SetVolumeLocked { target, mix, locked } => {
+                let levels = self.levels_mut(&target)?;
+                for &mix in mix.mixes() {
+                    levels.get_mut(mix).locked = locked;
+                }
             }
             Command::RenameApplication { executable, name } => {
                 let executable = executable.to_lowercase();
@@ -400,13 +403,19 @@ impl MixerState {
             .ok_or_else(|| CommandError::UnknownChannel(id.into()))
     }
 
-    fn require_unlocked(&self, target: &str) -> Result<(), CommandError> {
-        match self.channel(target) {
-            Some(channel) if channel.locked => {
-                Err(CommandError::LockedChannel(channel.name.clone()))
-            }
-            _ => Ok(()),
+    /// Das mixagens pedidas, as que podem mudar de volume.
+    fn unlocked(&mut self, target: &str, mix: MixSelection) -> Result<MixSelection, CommandError> {
+        let levels = *self.levels_mut(target)?;
+        let free = match mix {
+            MixSelection::Both if levels.monitor.locked => MixSelection::Stream,
+            MixSelection::Both if levels.stream.locked => MixSelection::Monitor,
+            mix => mix,
+        };
+        if free.mixes().iter().any(|&mix| levels.get(mix).locked) {
+            let name = self.channel(target).map_or(MASTER_LABEL, |channel| &channel.name);
+            return Err(CommandError::LockedVolume(name.into()));
         }
+        Ok(free)
     }
 
     fn require_application_channel(&self, id: &str) -> Result<(), CommandError> {
@@ -423,7 +432,6 @@ impl MixerState {
             color: valid_color(color)?,
             kind: ChannelKind::Application,
             levels: MixLevels::uniform(NEW_CHANNEL_VOLUME),
-            locked: false,
             equalizer: Equalizer::default(),
             leveling: 0.0,
         };
@@ -793,23 +801,48 @@ mod tests {
         assert_eq!(state.apply(with_strength(f32::NAN)), Err(CommandError::InvalidNumber));
     }
 
-    #[test]
-    fn a_locked_channel_keeps_its_volume_but_can_be_muted() {
-        let mut state = MixerState::default();
-        let (id, mix) = ("mic".to_string(), MixSelection::Both);
-        state.apply(Command::SetChannelLocked { id: id.clone(), locked: true }).unwrap();
-        let before = state.clone();
-        let adjust = Command::AdjustVolume { target: id.clone(), mix, delta: -0.1 };
-        let refused = Err(CommandError::LockedChannel("Microfone".into()));
-        assert_eq!(state.apply(adjust.clone()), refused);
-        assert_eq!(state.apply(set_volume("mic", mix, 0.1)), refused);
-        assert_eq!(state, before);
+    fn lock(state: &mut MixerState, target: &str, mix: MixSelection, locked: bool) {
+        state.apply(Command::SetVolumeLocked { target: target.into(), mix, locked }).unwrap();
+    }
 
-        state.apply(Command::ToggleMuted { target: id.clone(), mix }).unwrap();
-        assert_eq!(state.virtual_microphone_gain(), 0.0);
-        state.apply(set_volume("game", mix, 0.1)).unwrap();
-        state.apply(Command::SetChannelLocked { id, locked: false }).unwrap();
-        state.apply(adjust).unwrap();
+    #[test]
+    fn a_locked_volume_does_not_change_but_can_be_muted() {
+        let mix = MixSelection::Both;
+        for (target, name) in [("mic", "Microfone"), (MASTER, "Geral")] {
+            let mut state = MixerState::default();
+            lock(&mut state, target, mix, true);
+            let before = state.clone();
+            let adjust = Command::AdjustVolume { target: target.into(), mix, delta: -0.1 };
+            let refused = Err(CommandError::LockedVolume(name.into()));
+            assert_eq!(state.apply(adjust.clone()), refused);
+            assert_eq!(state.apply(set_volume(target, mix, 0.1)), refused);
+            assert_eq!(state, before);
+
+            state.apply(Command::ToggleMuted { target: target.into(), mix }).unwrap();
+            assert!(state.levels_mut(target).unwrap().stream.muted);
+            state.apply(set_volume("game", mix, 0.1)).unwrap();
+            lock(&mut state, target, mix, false);
+            state.apply(adjust).unwrap();
+        }
+    }
+
+    #[test]
+    fn each_mix_is_locked_on_its_own() {
+        for (locked, free, free_mix) in [
+            (MixSelection::Monitor, MixSelection::Stream, Mix::Stream),
+            (MixSelection::Stream, MixSelection::Monitor, Mix::Monitor),
+        ] {
+            let mut state = MixerState::default();
+            lock(&mut state, "game", locked, true);
+            assert!(state.apply(set_volume("game", locked, 0.1)).is_err());
+            state.apply(set_volume("game", free, 0.2)).unwrap();
+
+            let feedback = state.apply(set_volume("game", MixSelection::Both, 0.3)).unwrap();
+            assert_eq!(feedback.unwrap().mixes, [free_mix]);
+            let levels = state.channel("game").unwrap().levels;
+            assert_eq!(levels.get(free_mix).volume(), 0.3);
+            assert_eq!(levels.get(locked.mixes()[0]).volume(), 0.7);
+        }
     }
 
     #[test]

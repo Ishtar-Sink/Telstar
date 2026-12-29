@@ -1,12 +1,23 @@
+import type { Channel } from "../mixer/types";
+import { DEFAULT_SETTINGS, readMix, type RawSettings } from "../settings";
 import { createChannelSwitch } from "./channel-switch";
+import { defaultMix, isLocked } from "./level-target";
+
+function mixOf({ kind }: Channel, settings: RawSettings) {
+  const fallback = defaultMix(DEFAULT_SETTINGS["channel-lock"].mix, kind === "microphone");
+  return readMix(settings.mix, fallback);
+}
 
 export const channelLock = createChannelSwitch({
   name: "channel-lock",
 
-  read({ locked }) {
-    if (locked === undefined) return undefined;
-    return { isOn: locked, status: locked ? "Bloqueado" : "Livre" };
+  read(channel, settings) {
+    const isOn = isLocked(channel.levels, mixOf(channel, settings));
+    return isOn === undefined ? undefined : { isOn, status: isOn ? "Bloqueado" : "Livre" };
   },
 
-  toggle: ({ id }, isLocked) => ({ type: "setChannelLocked", id, locked: !isLocked }),
+  toggle(channel, isOn, settings) {
+    const mix = mixOf(channel, settings);
+    return { type: "setVolumeLocked", target: channel.id, mix, locked: !isOn };
+  },
 });

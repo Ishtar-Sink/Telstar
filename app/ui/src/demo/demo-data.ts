@@ -95,8 +95,8 @@ export const DEVICE_ROLES = Object.keys(NO_DEVICES) as DeviceRole[];
 
 export function levels(monitor: number, stream: number): MixLevels {
   return {
-    monitor: { volume: monitor, muted: false },
-    stream: { volume: stream, muted: false },
+    monitor: { volume: monitor, muted: false, locked: false },
+    stream: { volume: stream, muted: false, locked: false },
   };
 }
 
@@ -107,7 +107,6 @@ export function createDemoState(): MixerState {
     color,
     kind: 'application',
     levels: mix,
-    locked: false,
     equalizer: flatEqualizer(),
     leveling: 0,
   });
@@ -129,7 +128,6 @@ export function createDemoState(): MixerState {
         color: '#f59e0b',
         kind: 'microphone',
         levels: microphone,
-        locked: false,
         equalizer: flatEqualizer(),
         leveling: 0,
       },

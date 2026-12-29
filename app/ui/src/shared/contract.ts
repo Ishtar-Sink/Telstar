@@ -15,9 +15,11 @@ export interface Level {
   /** Posição do controle, de 0 a 1; não é ganho. */
   volume: number;
   muted: boolean;
+  /** Segura o volume; o mudo continua livre. Só vale para os canais e o geral. */
+  locked: boolean;
 }
 
-export const FULL_LEVEL: Level = { volume: 1, muted: false };
+export const FULL_LEVEL: Level = { volume: 1, muted: false, locked: false };
 
 export type MixLevels = Record<Mix, Level>;
 
@@ -30,8 +32,6 @@ export interface Channel {
   color: string;
   kind: ChannelKind;
   levels: MixLevels;
-  /** Segura o volume; o mudo continua livre. */
-  locked: boolean;
   equalizer: Equalizer;
   /** Força do nivelador, de 0 (desligado) a 1. */
   leveling: number;
@@ -203,7 +203,7 @@ export type Command =
   | { type: 'removeChannel'; id: string }
   | { type: 'setDefaultChannel'; id: string }
   | { type: 'routeApplication'; executable: string; channel: string | null }
-  | { type: 'setChannelLocked'; id: string; locked: boolean }
+  | { type: 'setVolumeLocked'; target: string; mix: MixSelection; locked: boolean }
   | { type: 'renameApplication'; executable: string; name: string | null }
   | { type: 'setApplicationVolume'; executable: string; volume: number }
   | { type: 'adjustApplicationVolume'; executable: string; delta: number }

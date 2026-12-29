@@ -19,7 +19,7 @@ export interface LevelTarget {
   label: string;
   levels: MixLevels;
   isMicrophone: boolean;
-  /** O app recusa mudar o volume; o mudo continua valendo. */
+  /** Nenhuma das mixagens escolhidas pode mudar de volume; o mudo continua valendo. */
   isLocked: boolean;
   mix: MixSelection;
   /** Mixagem cujo volume e mudo a tecla mostra. */
@@ -49,12 +49,13 @@ export function resolveLevelTarget(
 
   const isMicrophone = channel?.kind === "microphone";
   const mix = readMix(settings.mix, defaultMix(defaults.mix, isMicrophone));
+  const levels = channel?.levels ?? state.master;
   return {
     id,
     label: channel?.name ?? MASTER_LABEL,
-    levels: channel?.levels ?? state.master,
+    levels,
     isMicrophone,
-    isLocked: channel?.locked ?? false,
+    isLocked: isLocked(levels, mix) ?? false,
     mix,
     shownMix: isMicrophone && mix === "both" ? "stream" : mix,
   };
@@ -78,6 +79,13 @@ function resolveApplication(
     mix: "both",
     shownMix: "both",
   };
+}
+
+/** Só com todas as mixagens escolhidas bloqueadas. `undefined` num app sem bloqueio por mixagem. */
+export function isLocked(levels: MixLevels, mix: MixSelection): boolean | undefined {
+  if (levels.monitor.locked === undefined) return undefined;
+  const mixes = mix === "both" ? (["monitor", "stream"] as const) : [mix];
+  return mixes.every((each) => levels[each].locked);
 }
 
 /** No microfone, a mixagem do usuário é o retorno da própria voz: só muda se ele a escolher. */

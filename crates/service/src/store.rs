@@ -3,6 +3,7 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
+use serde_json::Value;
 use telstar_core::MixerState;
 
 /// Arquivo do estado, resistente a queda de energia: `state.json` é trocado inteiro ou não muda,
@@ -89,7 +90,26 @@ fn read_state(path: &Path) -> io::Result<MixerState> {
 }
 
 fn parse(content: &[u8]) -> io::Result<MixerState> {
-    serde_json::from_slice(content).map_err(|error| io::Error::new(ErrorKind::InvalidData, error))
+    let invalid = |error| io::Error::new(ErrorKind::InvalidData, error);
+    let mut saved = serde_json::from_slice(content).map_err(invalid)?;
+    split_channel_locks(&mut saved);
+    serde_json::from_value(saved).map_err(invalid)
+}
+
+/// Até a 0.7.0, o bloqueio valia para o canal inteiro; agora cada mixagem tem o seu.
+fn split_channel_locks(saved: &mut Value) {
+    let channels = saved.get_mut("channels").and_then(Value::as_array_mut);
+    for channel in channels.into_iter().flatten() {
+        if channel.get("locked") != Some(&Value::Bool(true)) {
+            continue;
+        }
+        let levels = channel.get_mut("levels").and_then(Value::as_object_mut);
+        for level in levels.into_iter().flat_map(|levels| levels.values_mut()) {
+            if let Some(level) = level.as_object_mut() {
+                level.insert("locked".into(), true.into());
+            }
+        }
+    }
 }
 
 fn write_atomically(path: &Path, content: &[u8]) -> io::Result<()> {
@@ -139,6 +159,24 @@ mod tests {
         store.save(&state_with_master(0.3)).unwrap();
         assert_eq!(store.load(), state_with_master(0.3));
         assert!(!with_suffix(&store.path, ".tmp").exists());
+    }
+
+    #[test]
+    fn a_channel_locked_by_an_older_version_stays_locked_in_both_mixes() {
+        let mut saved = serde_json::to_value(MixerState::default()).unwrap();
+        for channel in saved["channels"].as_array_mut().unwrap() {
+            channel["locked"] = (channel["id"] == "mic").into();
+            for level in channel["levels"].as_object_mut().unwrap().values_mut() {
+                level.as_object_mut().unwrap().remove("locked");
+            }
+        }
+        let state = parse(&serde_json::to_vec(&saved).unwrap()).unwrap();
+
+        for channel in &state.channels {
+            let locked = channel.id == "mic";
+            assert_eq!(channel.levels.monitor.locked, locked, "{}", channel.id);
+            assert_eq!(channel.levels.stream.locked, locked, "{}", channel.id);
+        }
     }
 
     #[test]

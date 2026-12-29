@@ -30,7 +30,8 @@ interface ChannelMenuProps {
 export function ChannelMenu({ channel, channels, isDefault, onOpenSound }: ChannelMenuProps) {
   const { execute } = useMixerActions();
   const [openDialog, setOpenDialog] = useState<'edit' | 'remove' | null>(null);
-  const { id, name, color, locked } = channel;
+  const { id, name, color, levels } = channel;
+  const locked = levels.monitor.locked && levels.stream.locked;
   const close = () => setOpenDialog(null);
 
   const moveItem = (direction: -1 | 1): MenuItem[] => {
@@ -55,9 +56,10 @@ export function ChannelMenu({ channel, channels, isDefault, onOpenSound }: Chann
     },
     {
       id: 'lock',
-      label: locked ? 'Desbloquear volume' : 'Bloquear volume',
+      label: locked ? 'Desbloquear os dois volumes' : 'Bloquear os dois volumes',
       icon: locked ? <LockOpen size={16} /> : <Lock size={16} />,
-      onSelect: () => void execute({ type: 'setChannelLocked', id, locked: !locked }),
+      onSelect: () =>
+        void execute({ type: 'setVolumeLocked', target: id, mix: 'both', locked: !locked }),
     },
     {
       id: 'leveling',

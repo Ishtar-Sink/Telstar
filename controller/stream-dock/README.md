@@ -12,13 +12,13 @@ Controla o mixer pelo Stream Dock (Ajazz AKP03E e MiraBox), pela API local do ap
 | Trocar o equalizador | Tecla | Usa um ajuste num canal ou alterna entre os marcados |
 | Nivelar volume | Tecla | Liga o nivelador de um canal, com a força escolhida, ou desliga |
 | Tratamento do microfone | Tecla | Liga e desliga a redução de ruído, alterna entre leve e avançada ou liga o silêncio entre falas |
-| Bloquear volume | Tecla | Bloqueia e libera o volume de um canal |
+| Bloquear volume | Tecla | Bloqueia e libera o volume de um canal, em Você, na Live ou em ambas |
 
 O volume de um programa vale para Você e para a Live. A lista traz os programas abertos e os que têm canal, nome ou volume próprio no app. Controlar programas exige o Telstar 0.6.0 ou mais novo.
 
 No canal do microfone, a mixagem sugerida é **Live**, que vale para a transmissão, o Discord e os jogos. **Ambas** silencia também o retorno da sua voz e, ao voltar, deixa o retorno mudo.
 
-Com o volume do canal bloqueado no app, girar não faz nada e **Definir volume** mostra um alerta. O mudo continua funcionando.
+Com o volume bloqueado no app, girar não faz nada e **Definir volume** mostra um alerta. Em **Ambas**, só a mixagem livre muda. O mudo continua funcionando.
 
 ## Instalar
 

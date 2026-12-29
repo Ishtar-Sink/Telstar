@@ -46,7 +46,7 @@ describe('painel da bandeja', () => {
       { type: 'setApplicationMuted', executable: 'discord.exe', muted: true },
     ]);
     const { applicationLevels, channels } = await backend.getState();
-    expect(applicationLevels).toEqual({ 'discord.exe': { volume: 0.9, muted: true } });
+    expect(applicationLevels).toMatchObject({ 'discord.exe': { volume: 0.9, muted: true } });
     expect(channels).toEqual(before);
   });
 
@@ -73,16 +73,27 @@ describe('painel da bandeja', () => {
   });
 
   it('o canal bloqueado não muda, mas o programa dele sim', async () => {
-    const { backend, commands } = await openPanel();
-    await act(async () => {
-      await backend.execute({ type: 'setChannelLocked', id: 'chat', locked: true });
-    });
-    commands.length = 0;
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'Chat' }), { key: 'Home' });
+    const { commands, user } = await openPanel();
+    const chat = screen.getByRole('slider', { name: 'Chat' });
+    fireEvent.contextMenu(chat);
+    await user.click(screen.getByRole('menuitem', { name: 'Bloquear volume' }));
+    await waitFor(() => expect(chat).toHaveAttribute('aria-readonly', 'true'));
+    fireEvent.keyDown(chat, { key: 'Home' });
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Discord' }), { key: 'Home' });
     expect(commands).toEqual([
+      { type: 'setVolumeLocked', target: 'chat', mix: 'monitor', locked: true },
       { type: 'setApplicationVolume', executable: 'discord.exe', volume: 0 },
     ]);
+  });
+
+  it('o programa não tem menu, e Esc fecha o menu sem fechar o painel', async () => {
+    const { hidePanel, user } = await openPanel();
+    fireEvent.contextMenu(screen.getByRole('slider', { name: 'Discord' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.contextMenu(screen.getByRole('slider', { name: 'Geral' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(hidePanel).not.toHaveBeenCalled();
   });
 
   it('Esc fecha o painel e o botão abre o mixer', async () => {

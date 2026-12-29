@@ -19,7 +19,7 @@ interface ChannelGroupProps {
 /** Um canal, na mixagem do usuário, e os programas abertos nele. */
 export function ChannelGroup({ channel, applications, silenced }: ChannelGroupProps) {
   const { execute } = useMixerActions();
-  const { id, name, color, locked } = channel;
+  const { id, name, color } = channel;
   const level = channel.levels.monitor;
 
   return (
@@ -31,13 +31,15 @@ export function ChannelGroup({ channel, applications, silenced }: ChannelGroupPr
         level={level}
         meter={mixMeter(id, 'monitor')}
         color={color}
-        locked={locked}
         silenced={silenced}
         resetVolume={RESET_VOLUME}
         onVolumeChange={(volume) =>
           execute({ type: 'setVolume', target: id, mix: 'monitor', volume })
         }
         onMutedChange={(muted) => execute({ type: 'setMuted', target: id, mix: 'monitor', muted })}
+        onLockedChange={(locked) =>
+          void execute({ type: 'setVolumeLocked', target: id, mix: 'monitor', locked })
+        }
       />
       <ul className={styles.applications}>
         {applications.map(({ executable, displayName, level: own }) => (

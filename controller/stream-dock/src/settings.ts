@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS = {
   equalizer: { target: "", mode: "fixed", preset: "", presets: [] },
   leveling: { target: "", strength: 60 },
   "microphone-processing": { control: "suppression" },
-  "channel-lock": { target: "" },
+  "channel-lock": { target: "", mix: "both" },
 } as const;
 
 export type ActionName = keyof typeof DEFAULT_SETTINGS;

@@ -34,7 +34,6 @@ export function MicrophoneStrip({
       color={channel.color}
       levels={channel.levels}
       master={master}
-      locked={channel.locked}
       menu={
         <ChannelMenu
           channel={channel}

@@ -126,11 +126,15 @@ describe("definir volume", () => {
 });
 
 it("no canal bloqueado, o volume não muda e o mudo continua", () => {
-  const locked = createSnapshot(({ channels }) => (channels[0]!.locked = true));
+  const locked = createSnapshot(({ channels }) => (channels[0]!.levels.monitor.locked = true));
   const settings = { target: "game" };
   expect(knobVolume.rotate!(settings, locked, 3)).toBeUndefined();
   expect(setVolume.press(settings, locked)).toBeUndefined();
   expect(knobVolume.press(settings, locked)).toMatchObject({ type: "toggleMuted" });
+  for (const mix of ["stream", "both"]) {
+    const command = { type: "adjustVolume", mix };
+    expect(knobVolume.rotate!({ ...settings, mix }, locked, 3)).toMatchObject(command);
+  }
 });
 
 describe("programas", () => {
@@ -195,13 +199,18 @@ describe("nivelar e bloquear o volume", () => {
 
   it("bloqueia e libera", () => {
     expect(channelLock.render(game, mixer)).toEqual({ title: "Jogo\nLivre", state: 0 });
-    const locked = createSnapshot(({ channels }) => (channels[0]!.locked = true));
-    expect(channelLock.render(game, locked)).toEqual({ title: "Jogo\nBloqueado", state: 1 });
-    expect(channelLock.press(game, locked)).toEqual({
-      type: "setChannelLocked",
-      id: "game",
-      locked: false,
-    });
+    const locked = createSnapshot(({ channels }) => (channels[0]!.levels.stream.locked = true));
+    const live = { ...game, mix: "stream" };
+    expect(channelLock.render(live, locked)).toEqual({ title: "Jogo\nBloqueado", state: 1 });
+    const command = { type: "setVolumeLocked", target: "game" };
+    expect(channelLock.press(live, locked)).toEqual({ ...command, mix: "stream", locked: false });
+    expect(channelLock.render(game, locked)).toEqual({ title: "Jogo\nLivre", state: 0 });
+    expect(channelLock.press(game, locked)).toEqual({ ...command, mix: "both", locked: true });
+    expect(channelLock.press({ target: "mic" }, mixer)).toMatchObject({ mix: "stream" });
+
+    const older = createSnapshot(({ channels }) => delete channels[0]!.levels.monitor.locked);
+    expect(channelLock.render(game, older).title).toBe("Atualize\no app");
+    expect(channelLock.press(game, older)).toBeUndefined();
   });
 
   it("orienta quando falta algo e não manda comando", () => {

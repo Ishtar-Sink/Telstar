@@ -14,7 +14,7 @@ interface SwitchState {
 interface ChannelSwitch {
   name: Extract<ActionName, "leveling" | "channel-lock">;
   /** `undefined` quando o app é antigo e não tem o recurso. */
-  read(channel: Channel): SwitchState | undefined;
+  read(channel: Channel, settings: RawSettings): SwitchState | undefined;
   toggle(channel: Channel, isOn: boolean, settings: RawSettings): Command;
 }
 
@@ -28,7 +28,7 @@ export function createChannelSwitch({ name, read, toggle }: ChannelSwitch): Cont
       if (target === "") return { title: "Escolha\no canal", state: 0 };
       const channel = state.channels.find(({ id }) => id === target);
       if (!channel) return MISSING_CHANNEL_VISUAL;
-      const current = read(channel);
+      const current = read(channel, settings);
       if (!current) return OUTDATED_APP_VISUAL;
       const title = `${shortenLine(channel.name)}\n${current.status}`;
       return { title, state: current.isOn ? 1 : 0 };
@@ -36,7 +36,7 @@ export function createChannelSwitch({ name, read, toggle }: ChannelSwitch): Cont
 
     press(settings: RawSettings, { state }: MixerSnapshot): Command | undefined {
       const channel = state.channels.find(({ id }) => id === readText(settings.target, ""));
-      const current = channel && read(channel);
+      const current = channel && read(channel, settings);
       return current && toggle(channel, current.isOn, settings);
     },
   };

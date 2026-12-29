@@ -39,9 +39,6 @@ pub struct Channel {
     pub color: String,
     pub kind: ChannelKind,
     pub levels: MixLevels,
-    /// Segura o volume das duas mixagens; o mudo continua livre.
-    #[serde(default)]
-    pub locked: bool,
     #[serde(default)]
     pub equalizer: Equalizer,
     /// Quanto aproximar o som baixo do alto em cada programa: de 0 (nada) a 1 (tudo igual).
@@ -241,7 +238,6 @@ impl Default for MixerState {
             color: color.into(),
             kind: ChannelKind::Application,
             levels: MixLevels::uniform(0.7),
-            locked: false,
             equalizer: Equalizer::default(),
             leveling: 0.0,
         };
@@ -265,7 +261,6 @@ impl Default for MixerState {
                     color: "#f59e0b".into(),
                     kind: ChannelKind::Microphone,
                     levels: microphone_levels,
-                    locked: false,
                     equalizer: Equalizer::default(),
                     leveling: 0.0,
                 },

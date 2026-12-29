@@ -61,23 +61,54 @@ describe('controles independentes', () => {
 });
 
 describe('volume bloqueado', () => {
-  it('não muda por teclado nem dois cliques, mas silencia e desbloqueia', async () => {
+  const rightClick = (name: string) => fireEvent.contextMenu(screen.getByRole('slider', { name }));
+
+  it('o botão direito bloqueia só aquela mixagem', async () => {
+    const { commands, user } = await openMixer();
+    rightClick('Chat na live');
+    await user.click(screen.getByRole('menuitem', { name: 'Bloquear volume' }));
+    const live = screen.getByRole('slider', { name: 'Chat na live' });
+    await waitFor(() => expect(live).toHaveAttribute('aria-readonly', 'true'));
+    expect(live).toHaveFocus();
+    fireEvent.keyDown(live, { key: 'Home' });
+    fireEvent.doubleClick(live);
+    fireEvent.wheel(live, { deltaY: 300 });
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Chat para você' }), { key: 'End' });
+    await user.click(screen.getByRole('button', { name: 'Silenciar Chat na live' }));
+    rightClick('Chat na live');
+    await user.click(screen.getByRole('menuitem', { name: 'Desbloquear volume' }));
+    const lock = { type: 'setVolumeLocked', target: 'chat', mix: 'stream' };
+    expect(commands).toEqual([
+      { ...lock, locked: true },
+      { type: 'setVolume', target: 'chat', mix: 'monitor', volume: 1 },
+      { type: 'setMuted', target: 'chat', mix: 'stream', muted: true },
+      { ...lock, locked: false },
+    ]);
+  });
+
+  it('o menu fecha com Esc e com um clique fora', async () => {
+    const { commands, user } = await openMixer();
+    rightClick('Geral para você');
+    expect(screen.getByRole('menuitem', { name: 'Bloquear volume' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    rightClick('Geral para você');
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(commands).toEqual([]);
+  });
+
+  it('o menu do canal bloqueia e libera as duas mixagens', async () => {
     const { commands, user } = await openMixer();
     const menu = screen.getByRole('button', { name: 'Opções de Microfone' });
     await user.click(menu);
-    await user.click(screen.getByRole('menuitem', { name: 'Bloquear volume' }));
-    const slider = screen.getByRole('slider', { name: 'Microfone na live' });
-    await waitFor(() => expect(slider).toHaveAttribute('aria-readonly', 'true'));
-    fireEvent.keyDown(slider, { key: 'Home' });
-    fireEvent.doubleClick(slider);
-    fireEvent.wheel(slider, { deltaY: 300 });
-    await user.click(screen.getByRole('button', { name: 'Silenciar Microfone na live' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Bloquear os dois volumes' }));
     await user.click(menu);
-    await user.click(screen.getByRole('menuitem', { name: 'Desbloquear volume' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Desbloquear os dois volumes' }));
+    const lock = { type: 'setVolumeLocked', target: 'mic', mix: 'both' };
     expect(commands).toEqual([
-      { type: 'setChannelLocked', id: 'mic', locked: true },
-      { type: 'setMuted', target: 'mic', mix: 'stream', muted: true },
-      { type: 'setChannelLocked', id: 'mic', locked: false },
+      { ...lock, locked: true },
+      { ...lock, locked: false },
     ]);
   });
 });

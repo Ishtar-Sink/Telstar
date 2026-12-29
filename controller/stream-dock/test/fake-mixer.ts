@@ -129,10 +129,6 @@ function apply(state: MixerState, command: Command): void {
     state.microphone = command.settings;
     return;
   }
-  if (command.type === "setChannelLocked") {
-    state.channels.find(({ id }) => id === command.id)!.locked = command.locked;
-    return;
-  }
   if (command.type === "setLeveling") {
     state.channels.find(({ id }) => id === command.channel)!.leveling = command.strength;
     return;
@@ -155,6 +151,7 @@ function apply(state: MixerState, command: Command): void {
   const mixes = command.mix === "both" ? (["monitor", "stream"] as const) : [command.mix];
   const muted = mixes.some((mix) => !levels[mix].muted);
   for (const mix of mixes) {
+    if (command.type === "setVolumeLocked") levels[mix].locked = command.locked;
     if (command.type === "setMuted") levels[mix].muted = command.muted;
     if (command.type === "toggleMuted") levels[mix].muted = muted;
     if (command.type === "setVolume") levels[mix].volume = command.volume;

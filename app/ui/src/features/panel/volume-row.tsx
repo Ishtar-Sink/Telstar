@@ -16,13 +16,14 @@ interface VolumeRowProps {
   meter: string;
   color?: string;
   isTitle?: boolean;
-  locked?: boolean;
   /** Um volume acima deste na cadeia está mudo ou em 0%. */
   silenced?: boolean;
   /** Volume que o duplo clique restaura. */
   resetVolume: number;
   onVolumeChange: (volume: number) => Promise<void>;
   onMutedChange: (muted: boolean) => Promise<void>;
+  /** Sem ele, o volume não pode ser bloqueado. */
+  onLockedChange?: (locked: boolean) => void;
 }
 
 /** Uma linha do painel: o geral, um canal ou um programa. */
@@ -34,11 +35,11 @@ export function VolumeRow({
   meter,
   color,
   isTitle = false,
-  locked = false,
   silenced = false,
   resetVolume,
   onVolumeChange,
   onMutedChange,
+  onLockedChange,
 }: VolumeRowProps) {
   const muted = useOptimisticValue(level.muted, onMutedChange);
   const Name = isTitle ? 'h2' : 'span';
@@ -68,9 +69,10 @@ export function VolumeRow({
           meter={meter}
           volume={level.volume}
           muted={muted.value}
-          locked={locked}
+          locked={level.locked}
           resetVolume={resetVolume}
           onVolumeChange={onVolumeChange}
+          onLockedChange={onLockedChange}
         />
       </div>
       <MuteButton label={name} muted={muted} />

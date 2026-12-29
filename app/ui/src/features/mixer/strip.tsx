@@ -14,8 +14,6 @@ interface StripProps extends Omit<ComponentPropsWithRef<'section'>, 'color'> {
   levels: MixLevels;
   /** Níveis do geral, que pode calar o canal. */
   master?: MixLevels;
-  /** Volume bloqueado pelo usuário. */
-  locked?: boolean;
   menu?: ReactNode;
   equalizer?: ReactNode;
   /** Destaque de quem pode receber o programa arrastado. */
@@ -31,7 +29,6 @@ export function Strip({
   color,
   levels,
   master,
-  locked = false,
   menu,
   equalizer,
   isDropTarget = false,
@@ -61,7 +58,6 @@ export function Strip({
             name={name}
             mix={mix}
             level={levels[mix]}
-            locked={locked}
             silenced={master !== undefined && isSilent(master[mix])}
           />
         ))}

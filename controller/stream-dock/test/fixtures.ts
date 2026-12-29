@@ -4,7 +4,7 @@ import type { AudioApplication, AudioDevice, EqualizerPreset, MixerState } from 
 
 export const silentLogger: Logger = { info: () => {}, error: () => {} };
 
-const level = (volume: number, muted = false) => ({ volume, muted });
+const level = (volume: number, muted = false) => ({ volume, muted, locked: false });
 
 export function createState(): MixerState {
   return {
@@ -17,7 +17,6 @@ export function createState(): MixerState {
         kind: "application",
         levels: { monitor: level(0.7), stream: level(0.4) },
         equalizer: { preset: "flat" },
-        locked: false,
         leveling: 0,
       },
       {
