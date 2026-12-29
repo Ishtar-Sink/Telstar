@@ -1,86 +1,69 @@
 # Telstar
 
-Mixer de som para Windows 11, com um volume para cada tipo de programa e duas mixagens independentes: a que **você** ouve e a que vai para a **live**.
+Mixer de áudio para Windows 11 com canais por programa e duas mixagens independentes: a que você ouve (**Você**) e a que vai para a transmissão (**Live**).
 
-> **Versão de teste.** Mantenha seu mixer atual instalado até confirmar que tudo funciona no seu PC.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/mixer-escuro.png">
+  <img src="docs/imagens/mixer-claro.png" alt="Tela do mixer: Geral, canais e microfone, cada um com os volumes Você e Live">
+</picture>
 
-## O que faz
+> **Versão de teste.** Mantenha o mixer atual instalado até confirmar que o Telstar funciona no seu computador.
 
-- **Canais livres:** jogo, chat, mídia e quantos mais você criar. Cada programa entra no canal que você escolher, com o nome que você quiser.
-- **Modo live:** cada canal tem um volume para você e outro para a transmissão.
-- **Volume por programa:** clique no ícone ao lado do relógio e ajuste cada programa, canal e o volume geral sem abrir o mixer.
-- **Volume bloqueado:** clique com o botão direito num controle para travar só aquele volume, em Você ou na Live. O mudo continua livre.
-- **Equalizador:** 31 faixas em cada canal, com ajustes prontos para jogos, música, filmes, vídeos e voz, e os que você salvar.
-- **Volume nivelado:** em cada canal, de 0 a 100%, reduz a diferença entre a fala baixa e a música alta.
-- **Microfone:** redução de ruído com três tipos e força ajustável, silêncio entre falas e um mudo que vale também no Discord e no Teams. O teste grava 8 segundos e toca o antes e o depois.
-- **Aviso na tela:** mostra o volume ao mudar e avisa quando o microfone está mudo.
-- **Volta segura:** se o app fechar ou cair, um vigia baixa o volume e devolve o som às suas caixas. É opcional.
-- **Stream Dock:** plugin próprio para Ajazz AKP03E e MiraBox, com volume de canais e programas, equalizador, nivelamento e microfone.
+## Recursos
 
-Sem conta, sem telemetria e sem anúncios. A API do app só atende o próprio computador.
+| Recurso | Descrição |
+|---|---|
+| Canais | Quantidade livre. Cada programa é direcionado a um canal |
+| Mixagens | Volume, mudo e bloqueio separados para Você e Live |
+| Volume por programa | Painel ao lado do relógio, sem abrir o mixer |
+| Equalizador | 31 faixas por canal e 50 ajustes prontos |
+| Nivelamento | Reduz a diferença entre trechos baixos e altos |
+| Microfone | Redução de ruído, silêncio entre falas e teste com gravação |
+| Stream Dock | Plugin para Ajazz AKP03E e MiraBox |
+| Recuperação | Se o app falhar, o som volta à saída física com o volume limitado |
+
+O Telstar não exige conta e não coleta dados. A API local só aceita conexões do próprio computador.
 
 ## Instalar
 
-1. Instale os cabos virtuais da [VB-Audio](https://vb-audio.com/Cable/) e reinicie o Windows. Eles não vêm com o Telstar.
+Requisitos: Windows 11 e o [VB-CABLE](https://vb-audio.com/Cable/), gratuito. A live e o microfone tratado exigem cabos adicionais.
 
-   | Cabo | Para quê | Preço |
-   |---|---|---|
-   | VB-CABLE | Receber o som dos programas. Obrigatório | Gratuito |
-   | VB-CABLE A+B | A: som da live. B: microfone tratado ou entrada de chamadas | Pago |
+1. Instale o VB-CABLE e reinicie o Windows.
+2. Baixe e execute o `Telstar-<versão>-instalador.exe` da página de [versões](https://github.com/Ishtar-Sink/Telstar/releases).
+3. Em **Configurações › Dispositivos**, clique em **Selecionar cabos automaticamente** e selecione a saída e o microfone.
+4. Em **Configurações › Sistema**, ative **Usar o Telstar como saída padrão**.
 
-2. Baixe o `Telstar-<versão>-instalador.exe` em [Releases](https://github.com/Ishtar-Sink/Telstar/releases) e abra. Não precisa de administrador.
-3. O instalador ainda não é assinado, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações** e em **Executar assim mesmo**. O `SHA256SUMS.txt` da mesma página serve para conferir o arquivo.
-4. No Telstar, abra **Configurações › Dispositivos**, clique em **Selecionar cabos automaticamente** e selecione as caixas e o microfone.
-5. Abaixe o volume das caixas e ligue **Usar o Telstar como saída padrão**.
+O procedimento completo, com OBS e Discord, está no [guia de instalação](docs/instalacao.md).
 
-Nos outros programas:
+## Documentação
 
-| Programa | O que escolher |
+### Uso
+
+| Guia | Conteúdo |
 |---|---|
-| Discord, Teams e jogos | Microfone **CABLE-B Output** |
-| OBS | Captura de entrada de áudio **CABLE-A Output** |
+| [Instalação](docs/instalacao.md) | Cabos virtuais, primeira configuração, OBS, atualização e remoção |
+| [Mixer](docs/mixer.md) | Canais, mixagens, programas, bloqueio, painel e avisos na tela |
+| [Equalizador e nivelamento](docs/equalizador.md) | Faixas, ajustes prontos e nivelamento de volume |
+| [Microfone](docs/microfone.md) | Tipos de redução de ruído, limiar e teste |
+| [Chamadas](docs/chamadas.md) | Configuração para o Teams e programas semelhantes |
+| [Stream Dock](docs/stream-dock.md) | Instalação do plugin e ações disponíveis |
+| [Solução de problemas](docs/solucao-de-problemas.md) | Falhas comuns, limites conhecidos e arquivos de registro |
 
-Se um programa não aparecer no mixer, ele está preso a outra saída. No Windows, abra **Sistema › Som › Mixer de volume** e volte a saída dele para **Padrão**.
+### Desenvolvimento
 
-### Chamadas do Teams
+| Documento | Conteúdo |
+|---|---|
+| [Desenvolvimento](docs/desenvolvimento.md) | Requisitos, testes, geração do instalador e publicação |
+| [Arquitetura](docs/arquitetura.md) | Caminho do som, módulos, API local e processamento |
+| [Notas de versão](docs/versoes) | Mudanças de cada versão |
 
-O Windows não entrega a outros programas o som que o Teams marca como chamada. Para ele passar pelo Telstar, use o segundo cabo como **Entrada de chamadas**:
+## Telas
 
-1. Em **Configurações › Dispositivos**, deixe **Microfone tratado** em **Nenhum** e selecione **CABLE-B Input** em **Entrada de chamadas**.
-2. No Teams, selecione **CABLE-B Input** como viva-voz e **CABLE-A Output** como microfone.
-3. Nos programas que usavam **CABLE-B Output** como microfone, selecione **CABLE-A Output**.
-4. No mixer, silencie na **Live** o canal das chamadas. Sem isso, os outros participantes ouvem a própria voz de volta. Tudo o que ficar ligado na Live vai para a chamada.
-
-O som aparece como **Chamadas**, no canal Chat. Serve para qualquer programa que deixe selecionar a saída, mas só é necessário nos que ficam mudos no mixer.
-
-### Redução de ruído da NVIDIA
-
-É opcional e exige uma placa RTX. Baixe o **Audio Effects SDK** da série da sua placa na [página da NVIDIA](https://www.nvidia.com/en-us/geforce/broadcasting/broadcast-sdk/resources/), instale e selecione **NVIDIA** em **Configurações › Microfone**. O programa NVIDIA Broadcast não é usado.
-
-Para o Stream Dock, extraia o `Telstar-<versão>-stream-dock.zip` em `%APPDATA%\HotSpot\StreamDock\plugins` com o Stream Dock fechado.
-
-## Limites conhecidos
-
-- O som chega às caixas com cerca de 55 a 65 ms de atraso.
-- A redução de ruído avançada atrasa a sua voz em 50 ms; a leve, em 10 ms; a da NVIDIA, em 70 ms.
-- Os sons do Windows só entram no canal Sistema quando o cabo é a saída padrão.
-- Ainda não há som surround.
-
-## Desenvolver
-
-Precisa de Rust, Node 22 e pnpm. A lógica roda e é testada no Linux; o app, só no Windows.
-
-```bash
-cargo test
-pnpm --dir app/ui install && pnpm --dir app/ui test
-pnpm --dir controller/stream-dock install && pnpm --dir controller/stream-dock check
-```
-
-- `scripts/package.sh`: gera a pasta do app a partir do Linux, com o alvo `x86_64-pc-windows-gnu`.
-- `scripts/installer.sh`: gera o instalador, no Windows.
-- [docs/arquitetura.md](docs/arquitetura.md): as partes, a API local e o vigia.
-
-**Publicar uma versão:** mude `version` no `Cargo.toml`, escreva `docs/versoes/<versão>.md` e envie a tag `v<versão>`. A pipeline testa, gera o instalador e publica.
+| Tema claro | Tema escuro |
+|---|---|
+| ![Mixer no tema claro](docs/imagens/mixer-claro.png) | ![Mixer no tema escuro](docs/imagens/mixer-escuro.png) |
+| ![Equalizador no tema claro](docs/imagens/equalizador-claro.png) | ![Equalizador no tema escuro](docs/imagens/equalizador-escuro.png) |
+| ![Painel de volumes no tema claro](docs/imagens/painel-claro.png) | ![Painel de volumes no tema escuro](docs/imagens/painel-escuro.png) |
 
 ## Licença
 
