@@ -12,6 +12,7 @@ interface MicrophoneStripProps {
   channel: Channel;
   channels: Channel[];
   processing: MicrophoneProcessing;
+  onOpenEqualizer: () => void;
   onOpenSettings: () => void;
 }
 
@@ -19,6 +20,7 @@ export function MicrophoneStrip({
   channel,
   channels,
   processing,
+  onOpenEqualizer,
   onOpenSettings,
 }: MicrophoneStripProps) {
   const { settings, update } = useMicrophoneProcessing(processing);
@@ -31,7 +33,7 @@ export function MicrophoneStrip({
       levels={channel.levels}
       locked={channel.locked}
       menu={<ChannelMenu channel={channel} channels={channels} isDefault={false} />}
-      equalizer={<EqualizerButton channel={channel} />}
+      equalizer={<EqualizerButton channel={channel} onOpen={onOpenEqualizer} />}
     >
       <Switch
         label="Tirar ruído"

@@ -13,7 +13,10 @@ use telstar_core::{
     Bands, Channel, DeviceId, DeviceRole, Devices, LevelPeak, Meters, Mix, MixerState, BAND_COUNT,
 };
 
-use crate::atomic::{AtomicF32, PeakMeter};
+use crate::{
+    atomic::{AtomicF32, PeakMeter},
+    dsp::equalizer::Tuning,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Output {
@@ -80,6 +83,7 @@ impl SourceKind {
 pub struct SourceControl {
     gains: [AtomicF32; 3],
     equalizer: [AtomicF32; BAND_COUNT],
+    equalizer_headroom: AtomicF32,
     peaks: [PeakMeter; 3],
     capture_gaps: AtomicU32,
 }
@@ -93,13 +97,17 @@ impl SourceControl {
         self.gains[output as usize].store(gain);
     }
 
-    /// Ganho de cada faixa do equalizador, em dB.
-    pub fn equalizer(&self) -> Bands {
-        std::array::from_fn(|band| self.equalizer[band].load())
+    pub fn equalizer(&self) -> Tuning {
+        Tuning {
+            gains: std::array::from_fn(|band| self.equalizer[band].load()),
+            headroom: self.equalizer_headroom.load(),
+        }
     }
 
     fn set_equalizer(&self, bands: &Bands) {
-        self.equalizer.iter().zip(bands).for_each(|(slot, gain)| slot.store(*gain));
+        let Tuning { gains, headroom } = Tuning::new(bands);
+        self.equalizer.iter().zip(gains).for_each(|(slot, gain)| slot.store(gain));
+        self.equalizer_headroom.store(headroom);
     }
 
     /// O Windows avisou que perdeu som desta fonte antes de entregá-lo.
@@ -274,12 +282,12 @@ mod tests {
         let (channel, bands) = ("aux".into(), [3.0; BAND_COUNT]);
         state.apply(Command::SetEqualizerBands { channel, bands }).unwrap();
         routing.apply(&state);
-        assert_eq!(control.equalizer(), bands);
+        assert_eq!(control.equalizer(), Tuning::new(&bands));
 
         let (executable, channel) = ("game.exe".into(), Some("game".into()));
         state.apply(Command::RouteApplication { executable, channel }).unwrap();
         routing.apply(&state);
-        assert_eq!(control.equalizer(), [0.0; BAND_COUNT]);
+        assert_eq!(control.equalizer(), Tuning::default());
     }
 
     #[test]

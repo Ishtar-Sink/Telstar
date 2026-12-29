@@ -6,7 +6,7 @@ default-members = ["crates/*"]
 
 [workspace.package]
 edition = "2021"
-version = "0.3.0"
+version = "0.4.0"
 license = "AGPL-3.0-only"
 publish = false
 
@@ -21,3 +21,19 @@ telstar-service = { path = "crates/service" }
 
 [profile.release]
 lto = "thin"
+
+# Sem otimizar, a rede da redução avançada deixaria os testes lentos demais.
+[profile.dev.package.tract-core]
+opt-level = 3
+
+[profile.dev.package.tract-data]
+opt-level = 3
+
+[profile.dev.package.tract-linalg]
+opt-level = 3
+
+[profile.dev.package.ndarray]
+opt-level = 3
+
+[profile.dev.package.rustfft]
+opt-level = 3

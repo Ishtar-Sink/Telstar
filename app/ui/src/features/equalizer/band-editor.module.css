@@ -1,0 +1,107 @@
+.root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s1);
+  min-height: calc(var(--space) * 45);
+}
+
+.readout {
+  min-height: 1.4em;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  border: calc(var(--space) / 4) solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+/* O meio: nem reforço, nem corte. */
+.plot::before {
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: calc(var(--space) / 4) dashed var(--border);
+  content: '';
+}
+
+.curve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.area {
+  fill: var(--channel-color);
+  opacity: 0.16;
+}
+
+.line {
+  fill: none;
+  stroke: var(--channel-color);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.band {
+  position: relative;
+  flex: 1;
+}
+
+.band:hover,
+.band:focus-within {
+  background: var(--surface-hover);
+}
+
+/* O gráfico cuida do ponteiro; o controle nativo fica para o teclado e o leitor de tela. */
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.knob {
+  position: absolute;
+  top: calc(var(--position) * 100%);
+  left: 50%;
+  width: calc(var(--space) * 2);
+  height: calc(var(--space) * 2);
+  border-radius: var(--radius-pill);
+  background: var(--channel-color);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.band:hover .knob,
+.input:focus-visible + .knob {
+  outline: calc(var(--space) / 2) solid var(--text);
+}
+
+.scale {
+  display: flex;
+  padding: 0 calc(var(--space) / 4);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs, var(--font-size-sm));
+}
+
+.scale > span {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  width: 0;
+  white-space: nowrap;
+}

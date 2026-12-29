@@ -3,6 +3,7 @@ import { Mic, Play, Square } from 'lucide-react';
 
 import type { MicrophoneTestAction, MicrophoneTestStatus } from '../../shared/contract';
 import { percent } from '../../shared/format';
+import { SettingsGroup } from '../settings/settings-group';
 import styles from './microphone.module.css';
 
 const VERSIONS = [
@@ -22,12 +23,10 @@ export function MicrophoneTest({ status, error, control }: MicrophoneTestProps) 
   const progress = status?.progress ?? 0;
 
   return (
-    <section className={styles.test} aria-label="Teste do microfone">
-      <h2 className={styles.testTitle}>Testar</h2>
-      <p className={styles.testHelp}>
-        Grave 8 segundos falando e fazendo o barulho que incomoda, como digitar. Depois, mexa nos
-        ajustes enquanto ouve. Só você escuta a gravação.
-      </p>
+    <SettingsGroup
+      title="Testar"
+      help="Grave 8 segundos falando e digitando. Depois, mexa nos ajustes enquanto ouve. Só você escuta."
+    >
       {phase === 'idle' ? null : (
         <ProgressBar
           size="compact"
@@ -75,6 +74,6 @@ export function MicrophoneTest({ status, error, control }: MicrophoneTestProps) 
           {error}
         </Callout>
       ) : null}
-    </section>
+    </SettingsGroup>
   );
 }

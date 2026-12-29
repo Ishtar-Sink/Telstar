@@ -5,37 +5,41 @@ export interface DeviceRoleInfo {
   title: string;
   purpose: string;
   direction: AudioDevice['direction'];
+  /** Aparelho que a pessoa vê e toca, e não um cabo virtual. */
+  isPhysical?: boolean;
 }
 
 export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
   {
     role: 'sink',
-    title: 'Entrada dos programas',
-    purpose: 'Cabo onde o Windows toca tudo. Escolha um “Input”.',
+    title: 'Som dos programas',
+    purpose: 'Por onde o Windows entrega o som ao mixer.',
     direction: 'output',
   },
   {
     role: 'monitor',
     title: 'Suas caixas ou fone',
-    purpose: 'Por onde você ouve a sua mixagem.',
+    purpose: 'Onde você ouve.',
     direction: 'output',
+    isPhysical: true,
   },
   {
     role: 'stream',
-    title: 'Saída da live',
-    purpose: 'Cabo que o OBS captura. Escolha um “Input”.',
+    title: 'Som da live',
+    purpose: 'O que o OBS captura.',
     direction: 'output',
   },
   {
     role: 'microphone',
     title: 'Seu microfone',
-    purpose: 'O microfone de verdade, ligado no computador.',
+    purpose: 'Onde você fala.',
     direction: 'input',
+    isPhysical: true,
   },
   {
     role: 'virtualMicrophone',
-    title: 'Microfone para Discord e jogos',
-    purpose: 'Cabo que leva a sua voz já tratada. Escolha um “Input”.',
+    title: 'Sua voz para Discord e jogos',
+    purpose: 'Leva a sua voz já tratada.',
     direction: 'output',
   },
 ];

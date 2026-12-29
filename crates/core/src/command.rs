@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::{
-    Bands, Behavior, Channel, ChannelId, ChannelKind, DeviceId, DeviceRole, Equalizer,
-    EqualizerPreset, Level, MicrophoneProcessing, Mix, MixLevels, MixerState, OverlaySettings,
-    PresetGroup, PresetId, MASTER, MAX_BAND_DB,
+    equalizer::deserialize_bands, Bands, Behavior, Channel, ChannelId, ChannelKind, DeviceId,
+    DeviceRole, Equalizer, EqualizerPreset, Level, MicrophoneProcessing, Mix, MixLevels,
+    MixerState, OverlaySettings, PresetGroup, PresetId, MASTER, MAX_BAND_DB,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +88,7 @@ pub enum Command {
     /// Ajuste à mão: o canal deixa de seguir um ajuste salvo.
     SetEqualizerBands {
         channel: ChannelId,
+        #[serde(deserialize_with = "deserialize_bands")]
         bands: Bands,
     },
     ApplyEqualizerPreset {
@@ -499,6 +500,7 @@ fn valid_color(color: String) -> Result<String, CommandError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::BAND_COUNT;
 
     fn set_volume(target: &str, mix: MixSelection, volume: f32) -> Command {
         Command::SetVolume { target: target.into(), mix, volume }
@@ -566,12 +568,12 @@ mod tests {
     fn a_saved_preset_can_be_replaced_and_removed() {
         let mut state = MixerState::default();
         let bands = |state: &mut MixerState, gain: f32| {
-            let (channel, bands) = ("game".into(), [gain; 10]);
+            let (channel, bands) = ("game".into(), [gain; BAND_COUNT]);
             state.apply(Command::SetEqualizerBands { channel, bands }).map(|_| ())
         };
         let save = Command::SaveEqualizerPreset { channel: "game".into(), name: " Meu ".into() };
         bands(&mut state, 40.0).unwrap();
-        assert_eq!(state.channel("game").unwrap().equalizer.bands, [MAX_BAND_DB; 10]);
+        assert_eq!(state.channel("game").unwrap().equalizer.bands, [MAX_BAND_DB; BAND_COUNT]);
         assert_eq!(preset_of(&state, "game"), None);
         assert!(bands(&mut state, f32::NAN).is_err());
 
@@ -583,10 +585,10 @@ mod tests {
         bands(&mut state, 3.0).unwrap();
         state.apply(save).unwrap();
         assert_eq!(state.equalizer_presets.len(), 1);
-        assert_eq!(state.channel("media").unwrap().equalizer.bands, [3.0; 10]);
+        assert_eq!(state.channel("media").unwrap().equalizer.bands, [3.0; BAND_COUNT]);
 
         state.apply(Command::RemoveEqualizerPreset { preset: id }).unwrap();
-        assert_eq!(state.channel("media").unwrap().equalizer.bands, [3.0; 10]);
+        assert_eq!(state.channel("media").unwrap().equalizer.bands, [3.0; BAND_COUNT]);
         assert_eq!(preset_of(&state, "media"), None);
         let built_in = Command::RemoveEqualizerPreset { preset: "flat".into() };
         assert!(state.apply(built_in).is_err());

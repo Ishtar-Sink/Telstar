@@ -11,11 +11,17 @@ import styles from './mixer-board.module.css';
 interface MixerBoardProps {
   state: MixerState;
   applications: AudioApplication[];
+  onOpenEqualizer: (channel: string) => void;
   onOpenMicrophone: () => void;
 }
 
 /** Geral, canais de programas e microfone, em três grupos separados. */
-export function MixerBoard({ state, applications, onOpenMicrophone }: MixerBoardProps) {
+export function MixerBoard({
+  state,
+  applications,
+  onOpenEqualizer,
+  onOpenMicrophone,
+}: MixerBoardProps) {
   const groups = useMemo(() => groupApplications(applications, state), [applications, state]);
   const { channels, defaultChannel } = state;
 
@@ -30,6 +36,7 @@ export function MixerBoard({ state, applications, onOpenMicrophone }: MixerBoard
           channels={channels}
           applications={groups.get(channel.id) ?? []}
           isDefault={channel.id === defaultChannel}
+          onOpenEqualizer={() => onOpenEqualizer(channel.id)}
         />
       ))}
       <span className={styles.divider} aria-hidden="true" />
@@ -39,6 +46,7 @@ export function MixerBoard({ state, applications, onOpenMicrophone }: MixerBoard
           channel={channel}
           channels={channels}
           processing={state.microphone}
+          onOpenEqualizer={() => onOpenEqualizer(channel.id)}
           onOpenSettings={onOpenMicrophone}
         />
       ))}

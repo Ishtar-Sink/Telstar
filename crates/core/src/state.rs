@@ -94,10 +94,22 @@ impl Devices {
     }
 }
 
+/// Quem tira o ruído da voz.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SuppressionModel {
+    /// Gasta pouco e quase não atrasa a voz.
+    #[default]
+    Light,
+    /// Limpa mais, com mais processador e atraso.
+    Advanced,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MicrophoneProcessing {
     pub noise_suppression: bool,
+    pub suppression_model: SuppressionModel,
     /// De 0 (quase nada) a 1 (tira tudo o que não é voz).
     pub suppression_strength: f32,
     pub gate_enabled: bool,
@@ -109,6 +121,7 @@ impl Default for MicrophoneProcessing {
     fn default() -> Self {
         Self {
             noise_suppression: true,
+            suppression_model: SuppressionModel::Light,
             suppression_strength: 1.0,
             gate_enabled: false,
             gate_threshold_db: -45.0,

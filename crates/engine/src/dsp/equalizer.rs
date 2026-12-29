@@ -1,40 +1,133 @@
-use std::f32::consts::PI;
+use std::{f32::consts::PI, sync::OnceLock};
 
 use telstar_core::{Bands, BAND_COUNT, BAND_FREQUENCIES};
 
 use crate::frame::{Frame, SAMPLE_RATE};
 
-/// Largura de uma oitava: cada faixa encosta na vizinha.
-const Q: f32 = 1.41;
+/// Largura de um terço de oitava: cada faixa encosta na vizinha.
+const Q: f32 = 4.32;
 /// A cada trecho destes, os ganhos andam um passo, para a troca de ajuste não estalar.
 const STEP_FRAMES: usize = 8;
 const STEP_DB: f32 = 0.1;
+/// Quantas vezes a afinação corrige o próprio erro. Com três, sobra menos de 0,1 dB.
+const TUNING_ROUNDS: usize = 3;
+/// Ganho usado para medir o quanto uma faixa invade as outras, em dB.
+const PROBE_DB: f32 = 6.0;
 
-/// Equalizador gráfico de dez faixas.
+/// O que o filtro aplica para o som sair como o ajuste pede.
+///
+/// Os filtros de faixas vizinhas se somam: seis faixas em +6 dB dariam uns +10. A afinação desconta
+/// essa soma. Fica fora da linha de áudio.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Tuning {
+    pub gains: Bands,
+    /// Quanto o conjunto baixa, em dB, para o reforço não distorcer.
+    pub headroom: f32,
+}
+
+impl Tuning {
+    pub fn new(target: &Bands) -> Self {
+        if target.iter().all(|gain| *gain == 0.0) {
+            return Self::default();
+        }
+        let correction = correction();
+        let mut gains = [0.0; BAND_COUNT];
+        for _ in 0..TUNING_ROUNDS {
+            let missing: Bands =
+                std::array::from_fn(|band| target[band] - response(&gains, BAND_FREQUENCIES[band]));
+            for (gain, row) in gains.iter_mut().zip(correction) {
+                *gain += row.iter().zip(&missing).map(|(part, error)| part * error).sum::<f32>();
+            }
+        }
+        Self { gains, headroom: target.iter().fold(0.0, |loudest, gain| gain.max(loudest)) }
+    }
+}
+
+type Matrix = [Bands; BAND_COUNT];
+
+/// Quanto mexer em cada faixa para corrigir um erro em cada frequência.
+fn correction() -> &'static Matrix {
+    static CORRECTION: OnceLock<Matrix> = OnceLock::new();
+    CORRECTION.get_or_init(|| {
+        invert(std::array::from_fn(|row| {
+            std::array::from_fn(|band| {
+                bell_response(BAND_FREQUENCIES[band], PROBE_DB, BAND_FREQUENCIES[row]) / PROBE_DB
+            })
+        }))
+    })
+}
+
+/// Gauss-Jordan. A diagonal domina, então não precisa trocar linhas.
+fn invert(mut matrix: Matrix) -> Matrix {
+    let mut inverse: Matrix = std::array::from_fn(|row| {
+        std::array::from_fn(|column| if row == column { 1.0 } else { 0.0 })
+    });
+    for pivot in 0..BAND_COUNT {
+        let scale = 1.0 / matrix[pivot][pivot];
+        let (source, result) =
+            (matrix[pivot].map(|it| it * scale), inverse[pivot].map(|it| it * scale));
+        for row in 0..BAND_COUNT {
+            let factor = matrix[row][pivot];
+            for column in 0..BAND_COUNT {
+                matrix[row][column] -= factor * source[column];
+                inverse[row][column] -= factor * result[column];
+            }
+        }
+        (matrix[pivot], inverse[pivot]) = (source, result);
+    }
+    inverse
+}
+
+/// Resposta do conjunto numa frequência, em dB.
+fn response(gains: &Bands, frequency: f32) -> f32 {
+    let bands = gains.iter().zip(BAND_FREQUENCIES);
+    bands.map(|(gain, center)| bell_response(center, *gain, frequency)).sum()
+}
+
+fn bell_response(center: f32, gain_db: f32, frequency: f32) -> f32 {
+    let amplitude = decibels_to_gain(gain_db / 2.0);
+    let ratio = warp(frequency) / warp(center);
+    let damping = ratio / (Q * amplitude);
+    let rest = (1.0 - ratio * ratio).powi(2);
+    let boosted = rest + (damping * amplitude * amplitude).powi(2);
+    10.0 * (boosted / (rest + damping * damping)).log10()
+}
+
+/// Frequência como o filtro digital a enxerga.
+fn warp(frequency: f32) -> f32 {
+    (PI * frequency / SAMPLE_RATE as f32).tan()
+}
+
+/// Equalizador gráfico de 31 faixas.
 ///
 /// Subir uma faixa abaixa o conjunto na mesma medida: trocar de ajuste muda o timbre sem deixar o
 /// som mais alto do que o original.
 #[derive(Debug, Default)]
 pub struct EqualizerFilter {
     bands: [Band; BAND_COUNT],
+    headroom: f32,
 }
 
 impl EqualizerFilter {
-    pub fn process(&mut self, block: &mut [Frame], target: &Bands) {
+    pub fn process(&mut self, block: &mut [Frame], target: &Tuning) {
         for part in block.chunks_mut(STEP_FRAMES) {
             for (index, band) in self.bands.iter_mut().enumerate() {
-                band.approach(target[index], BAND_FREQUENCIES[index]);
+                band.approach(target.gains[index], BAND_FREQUENCIES[index]);
             }
-            let loudest = self.bands.iter().fold(0f32, |loudest, band| loudest.max(band.gain_db));
+            self.headroom = step_towards(self.headroom, target.headroom);
             for band in self.bands.iter_mut().filter(|band| band.gain_db != 0.0) {
                 part.iter_mut().for_each(|frame| *frame = band.filter.process(*frame));
             }
-            if loudest > 0.0 {
-                let headroom = decibels_to_gain(-loudest);
-                part.iter_mut().for_each(|frame| *frame = frame.map(|sample| sample * headroom));
+            if self.headroom > 0.0 {
+                let gain = decibels_to_gain(-self.headroom);
+                part.iter_mut().for_each(|frame| *frame = frame.map(|sample| sample * gain));
             }
         }
     }
+}
+
+fn step_towards(current: f32, target: f32) -> f32 {
+    current + (target - current).clamp(-STEP_DB, STEP_DB)
 }
 
 #[derive(Debug, Default)]
@@ -48,7 +141,7 @@ impl Band {
         if self.gain_db == target_db {
             return;
         }
-        self.gain_db += (target_db - self.gain_db).clamp(-STEP_DB, STEP_DB);
+        self.gain_db = step_towards(self.gain_db, target_db);
         if self.gain_db == 0.0 {
             self.filter = Peaking::default();
         } else {
@@ -70,7 +163,7 @@ impl Peaking {
     /// Mantém a memória: o som em andamento continua sem emenda.
     fn tune(&mut self, frequency: f32, gain_db: f32) {
         let amplitude = decibels_to_gain(gain_db / 2.0);
-        let g = (PI * frequency / SAMPLE_RATE as f32).tan();
+        let g = warp(frequency);
         let k = 1.0 / (Q * amplitude);
         let first = 1.0 / (1.0 + g * (g + k));
         self.a = [first, g * first, g * g * first];
@@ -99,6 +192,8 @@ fn decibels_to_gain(decibels: f32) -> f32 {
 mod tests {
     use std::f32::consts::TAU;
 
+    use telstar_core::built_in_presets;
+
     use super::*;
 
     const LENGTH: usize = SAMPLE_RATE;
@@ -108,30 +203,57 @@ mod tests {
         (0..LENGTH).map(|index| [sample(index), sample(index)]).collect()
     }
 
+    fn flat() -> Bands {
+        [0.0; BAND_COUNT]
+    }
+
+    fn band_at(frequency: f32) -> usize {
+        BAND_FREQUENCIES.iter().position(|center| *center == frequency).unwrap()
+    }
+
     /// Quanto o tom mudou, em dB, depois de o filtro assentar.
-    fn response(target: &Bands, frequency: f32) -> f32 {
+    fn measured(target: &Bands, frequency: f32) -> f32 {
         let mut block = tone(frequency);
-        EqualizerFilter::default().process(&mut block, target);
-        let peak = block[LENGTH / 2..].iter().fold(0f32, |peak, frame| peak.max(frame[0].abs()));
-        20.0 * peak.log10()
+        EqualizerFilter::default().process(&mut block, &Tuning::new(target));
+        let settled = &block[LENGTH / 2..];
+        let power = settled.iter().map(|frame| frame[0] * frame[0]).sum::<f32>();
+        10.0 * (2.0 * power / settled.len() as f32).log10()
     }
 
     #[test]
     fn a_flat_equalizer_never_touches_the_sound() {
         let mut block = tone(440.0);
-        EqualizerFilter::default().process(&mut block, &[0.0; BAND_COUNT]);
+        EqualizerFilter::default().process(&mut block, &Tuning::new(&flat()));
         assert_eq!(block, tone(440.0));
     }
 
     #[test]
     fn a_band_changes_its_own_region_and_a_boost_lowers_the_rest() {
-        let mut target = [0.0; BAND_COUNT];
-        target[5] = -12.0;
-        assert!((response(&target, 1_000.0) + 12.0).abs() < 0.2);
-        assert!(response(&target, 64.0).abs() < 0.2);
-        target[5] = 6.0;
-        assert!(response(&target, 1_000.0).abs() < 0.2);
-        assert!((response(&target, 64.0) + 6.0).abs() < 0.2);
+        let mut target = flat();
+        target[band_at(1_000.0)] = -12.0;
+        assert!((measured(&target, 1_000.0) + 12.0).abs() < 0.2);
+        assert!(measured(&target, 1_250.0).abs() < 0.2, "a vizinha fica no lugar");
+        target[band_at(1_000.0)] = 6.0;
+        assert!(measured(&target, 1_000.0).abs() < 0.2);
+        assert!((measured(&target, 63.0) + 6.0).abs() < 0.2);
+    }
+
+    #[test]
+    fn every_built_in_preset_sounds_like_its_curve() {
+        for preset in built_in_presets() {
+            let tuning = Tuning::new(&preset.bands);
+            for (wanted, frequency) in preset.bands.iter().zip(BAND_FREQUENCIES) {
+                let error = response(&tuning.gains, frequency) - wanted;
+                assert!(error.abs() < 0.1, "{} em {frequency} Hz: {error} dB", preset.id);
+            }
+        }
+        // A conta e o filtro de verdade precisam concordar.
+        let rock = built_in_presets().into_iter().find(|it| it.id == "rock").unwrap();
+        let headroom = Tuning::new(&rock.bands).headroom;
+        for frequency in [63.0, 500.0, 4_000.0, 16_000.0] {
+            let wanted = rock.bands[band_at(frequency)] - headroom;
+            assert!((measured(&rock.bands, frequency) - wanted).abs() < 0.2);
+        }
     }
 
     #[test]
@@ -141,9 +263,13 @@ mod tests {
         let mut filter = EqualizerFilter::default();
         let (first, rest) = block.split_at_mut(LENGTH / 4);
         let (second, third) = rest.split_at_mut(LENGTH / 4);
-        filter.process(first, &[12.0, -12.0, 12.0, -12.0, 12.0, -12.0, 12.0, -12.0, 12.0, -12.0]);
-        filter.process(second, &[-12.0, 12.0, -12.0, 12.0, -12.0, 12.0, -12.0, 12.0, -12.0, 12.0]);
-        filter.process(third, &[0.0; BAND_COUNT]);
+        // Oitavas alternadas, no extremo.
+        let zigzag = |side: f32| {
+            Tuning::new(&std::array::from_fn(|band| if band / 3 % 2 == 0 { side } else { -side }))
+        };
+        filter.process(first, &zigzag(12.0));
+        filter.process(second, &zigzag(-12.0));
+        filter.process(third, &Tuning::new(&flat()));
         // Um tom de 100 Hz anda 0,013 por amostra; um estalo passaria muito disso.
         let jump = block.windows(2).fold(0f32, |jump, it| jump.max((it[1][0] - it[0][0]).abs()));
         assert!(jump < 0.06, "salto de {jump}");

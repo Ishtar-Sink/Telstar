@@ -65,7 +65,9 @@ Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados
 
 ## Voz e teste do microfone
 
-- A redução de ruído (RNNoise) devolve a voz limpa. A força decide quanto do som original volta: `resto = (1 - força)²`.
+- A redução de ruído tem dois tipos, em `crates/engine/src/noise`: `light` (RNNoise, 10 ms de atraso) e `advanced` (DPDFNet2, 50 ms). O tipo fica em `MicrophoneProcessing::suppression_model`.
+- O modelo avançado vai dentro do executável e só é aberto quando alguém o escolhe, fora da linha do microfone. Até a voz dele ficar pronta, o leve segura.
+- Os dois devolvem a voz limpa. A força decide quanto do som original volta: `resto = (1 - força)²`.
 - O teste grava até 8 s do microfone **cru** e toca em repetição, passando pelos ajustes atuais. A gravação fica só na memória e some ao trocar de microfone ou fechar o app.
 - A gravação toca só na mixagem `monitor`, mesmo com o microfone mudo nas caixas. A voz ao vivo segue normal para a live e para as chamadas.
 - `TestDeck` (`crates/engine/src/microphone_test.rs`) roda na linha do microfone. O teste não faz parte do `MixerState` nem da API local: a tela usa `get_microphone_test` e `control_microphone_test`.
@@ -73,7 +75,9 @@ Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados
 
 ## Equalizador
 
-- Dez faixas por canal, de 32 Hz a 16 kHz, com até 12 dB para cima ou para baixo. As regras ficam em `crates/core/src/equalizer.rs` e o filtro em `crates/engine/src/dsp/equalizer.rs`.
+- São 31 faixas por canal, de 20 Hz a 20 kHz, com até 12 dB para cima ou para baixo. As regras ficam em `crates/core/src/equalizer.rs`, os ajustes prontos em `equalizer_presets.rs`, ao lado, e o filtro em `crates/engine/src/dsp/equalizer.rs`.
+- Os ajustes prontos são escritos em dez pontos, um por oitava, e as faixas do meio saem deles. Dez ganhos também valem no estado salvo e na API: era o formato até a 0.3.0.
+- Faixas vizinhas se somam. `Tuning` desconta essa soma, fora da linha de áudio, para o som seguir a curva desenhada.
 - O canal guarda as faixas e o ajuste de origem. Mexer numa faixa à mão deixa o ajuste vazio (`preset: null`).
 - O som inteiro baixa o tanto da faixa mais reforçada, para o reforço não distorcer. Por isso um ajuste forte soa um pouco mais baixo.
 - A troca de ajuste é gradual, para não estalar. Com tudo em zero, o som passa intocado.

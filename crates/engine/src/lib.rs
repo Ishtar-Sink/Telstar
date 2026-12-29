@@ -12,6 +12,7 @@ pub mod link;
 pub mod microphone;
 pub mod microphone_test;
 pub mod mixer;
+mod noise;
 pub mod output_level;
 pub mod routing;
 pub mod status;

@@ -200,9 +200,9 @@ describe('configurações', () => {
   it('manda cada grupo inteiro, sem uma mudança desfazer a outra', async () => {
     const { commands, user } = await openMixer();
     await openSettings(user, 'Microfone');
-    fireEvent.click(screen.getByRole('switch', { name: 'Redução de ruído' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Tirar o ruído da sua voz' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Silenciar entre falas' }));
-    fireEvent.change(screen.getByRole('slider', { name: 'Abrir o microfone a partir de' }), {
+    fireEvent.change(await screen.findByRole('slider', { name: 'Abrir o microfone a partir de' }), {
       target: { value: '-30' },
     });
     await waitFor(() =>
@@ -210,6 +210,7 @@ describe('configurações', () => {
         type: 'setMicrophoneProcessing',
         settings: {
           noiseSuppression: false,
+          suppressionModel: 'light',
           suppressionStrength: 1,
           gateEnabled: true,
           gateThresholdDb: -30,
@@ -220,8 +221,8 @@ describe('configurações', () => {
 
   it('troca a cor de cada canal por uma cor só na barra de volume', async () => {
     const { commands, user } = await openMixer();
-    await openSettings(user, 'Sobreposição');
-    const perChannel = screen.getByRole('switch', { name: 'Usar a cor de cada canal na barra' });
+    await openSettings(user, 'Avisos na tela');
+    const perChannel = screen.getByRole('switch', { name: 'Usar a cor de cada canal' });
     await user.click(perChannel);
     expect(await screen.findByText('Cor do volume')).toBeVisible();
     await user.click(perChannel);
@@ -233,10 +234,10 @@ describe('configurações', () => {
 
   it('manda a sobreposição e o comportamento', async () => {
     const { commands, user } = await openMixer();
-    await openSettings(user, 'Sobreposição');
-    await user.click(screen.getByRole('switch', { name: 'Som ao silenciar o microfone' }));
+    await openSettings(user, 'Avisos na tela');
+    await user.click(screen.getByRole('switch', { name: 'Tocar um som ao silenciar' }));
     await user.click(screen.getByRole('tab', { name: 'Sistema' }));
-    await user.click(screen.getByRole('switch', { name: 'Cuidar da saída padrão do Windows' }));
+    await user.click(screen.getByRole('switch', { name: 'Assumir o som do Windows' }));
     expect(commands).toEqual([
       { type: 'setOverlay', settings: expect.objectContaining({ cueEnabled: false, cueVolume: 0.6 }) },
       {

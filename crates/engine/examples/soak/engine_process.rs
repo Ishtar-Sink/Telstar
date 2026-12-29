@@ -7,7 +7,7 @@ use std::{
 
 use telstar_core::{
     AudioDevice, AudioEngine, Command, DeviceDirection, DeviceRole, MicrophoneTestAction,
-    MicrophoneTestPhase, MixSelection, MixerState, StreamHealth, MASTER,
+    MicrophoneTestPhase, MixSelection, MixerState, StreamHealth, SuppressionModel, MASTER,
 };
 use telstar_engine::{LinkDiagnostics, WasapiEngine};
 
@@ -87,6 +87,8 @@ pub fn run(sink: &str, output: &str, microphone: Option<&str>) -> Result<(), Box
 
 fn quiet_state() -> Result<MixerState, Box<dyn Error>> {
     let mut state = MixerState::default();
+    // O tratamento de voz mais pesado, para o teste longo cobrir o pior caso.
+    state.microphone.suppression_model = SuppressionModel::Advanced;
     let targets: Vec<_> = state.channels.iter().map(|channel| channel.id.clone()).collect();
     for target in targets {
         let volume = TEST_VOLUME;

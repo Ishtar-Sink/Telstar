@@ -5,23 +5,20 @@ use std::sync::{
     Arc,
 };
 
-use nnnoiseless::DenoiseState;
-use telstar_core::MicrophoneProcessing;
+use telstar_core::{MicrophoneProcessing, SuppressionModel};
 
 use crate::{
     atomic::AtomicF32,
-    dsp::{crossfade::Crossfade, gate::NoiseGate},
+    dsp::gate::NoiseGate,
     frame::Frame,
+    noise::{self, NoiseSuppressor, Suppression, BLOCK},
 };
-
-const BLOCK: usize = DenoiseState::<'static>::FRAME_SIZE;
-/// O RNNoise trabalha na escala de inteiros de 16 bits.
-const RNNOISE_SCALE: f32 = 32_768.0;
 
 /// Ajustes trocados com o som correndo.
 #[derive(Debug)]
 pub struct MicrophoneSettings {
     noise_suppression: AtomicBool,
+    uses_advanced_model: AtomicBool,
     suppression_strength: AtomicF32,
     gate_enabled: AtomicBool,
     gate_threshold_db: AtomicF32,
@@ -29,8 +26,10 @@ pub struct MicrophoneSettings {
 
 impl MicrophoneSettings {
     pub fn new(processing: &MicrophoneProcessing) -> Self {
+        noise::prepare(processing.suppression_model);
         Self {
             noise_suppression: AtomicBool::new(processing.noise_suppression),
+            uses_advanced_model: AtomicBool::new(uses_advanced_model(processing)),
             suppression_strength: AtomicF32::new(processing.suppression_strength),
             gate_enabled: AtomicBool::new(processing.gate_enabled),
             gate_threshold_db: AtomicF32::new(processing.gate_threshold_db),
@@ -38,11 +37,17 @@ impl MicrophoneSettings {
     }
 
     pub fn update(&self, processing: &MicrophoneProcessing) {
+        noise::prepare(processing.suppression_model);
         self.noise_suppression.store(processing.noise_suppression, Relaxed);
+        self.uses_advanced_model.store(uses_advanced_model(processing), Relaxed);
         self.suppression_strength.store(processing.suppression_strength);
         self.gate_enabled.store(processing.gate_enabled, Relaxed);
         self.gate_threshold_db.store(processing.gate_threshold_db);
     }
+}
+
+fn uses_advanced_model(processing: &MicrophoneProcessing) -> bool {
+    processing.suppression_model == SuppressionModel::Advanced
 }
 
 /// Um bloco pronto para as mesas e o que o gate viu nele.
@@ -80,7 +85,7 @@ impl MicrophoneChain {
         self.is_bypassed = is_bypassed;
     }
 
-    /// Junta a entrada em blocos do tamanho do RNNoise e entrega cada bloco pronto a `emit`.
+    /// Junta a entrada em blocos do tamanho que a redução de ruído usa e entrega cada bloco pronto a `emit`.
     pub fn process(&mut self, input: &[Frame], mut emit: impl FnMut(&TreatedBlock)) {
         for frame in input {
             self.pending[self.pending_length] = (frame[0] + frame[1]) / 2.0;
@@ -92,13 +97,20 @@ impl MicrophoneChain {
         }
     }
 
+    fn suppression(&self) -> Suppression {
+        let is_advanced = self.settings.uses_advanced_model.load(Relaxed);
+        Suppression {
+            model: if is_advanced { SuppressionModel::Advanced } else { SuppressionModel::Light },
+            strength: self.settings.suppression_strength.load(),
+        }
+    }
+
     fn process_block(&mut self) -> TreatedBlock {
         let is_on = |setting: &AtomicBool| setting.load(Relaxed) && !self.is_bypassed;
-        let strength = is_on(&self.settings.noise_suppression)
-            .then(|| self.settings.suppression_strength.load());
+        let suppression = is_on(&self.settings.noise_suppression).then(|| self.suppression());
         let gate_enabled = is_on(&self.settings.gate_enabled);
 
-        let voice = self.suppressor.process(&self.pending, strength);
+        let voice = self.suppressor.process(&self.pending, suppression);
         self.gate.set_threshold(self.settings.gate_threshold_db.load());
         TreatedBlock {
             voice_peak: voice.iter().fold(0.0, |peak, sample| peak.max(sample.abs())),
@@ -108,68 +120,10 @@ impl MicrophoneChain {
     }
 }
 
-struct NoiseSuppressor {
-    state: Box<DenoiseState<'static>>,
-    was_enabled: bool,
-    was_clean: bool,
-    /// O RNNoise atrasa o som em um bloco, então ligar e desligar precisa de emenda.
-    fade: Crossfade,
-    /// A entrada do bloco anterior, alinhada com o que o RNNoise devolve agora.
-    previous: [f32; BLOCK],
-    /// Quanto do som original volta à voz limpa.
-    residue: f32,
-}
-
-impl NoiseSuppressor {
-    fn new() -> Self {
-        Self {
-            state: DenoiseState::new(),
-            was_enabled: false,
-            was_clean: false,
-            fade: Crossfade::default(),
-            previous: [0.0; BLOCK],
-            residue: 0.0,
-        }
-    }
-
-    /// Sem `strength`, devolve a entrada intocada.
-    fn process(&mut self, input: &[f32; BLOCK], strength: Option<f32>) -> [f32; BLOCK] {
-        let mut cleaned = [0.0; BLOCK];
-        if let Some(strength) = strength {
-            let scaled = input.map(|sample| sample * RNNOISE_SCALE);
-            self.state.process_frame(&mut cleaned, &scaled);
-            self.restore_residue(&mut cleaned, strength);
-        }
-        self.previous = *input;
-        // O primeiro bloco depois de ligar ainda traz resto do uso anterior: passa o original.
-        let is_clean = strength.is_some() && self.was_enabled;
-        self.was_enabled = strength.is_some();
-        if is_clean != self.was_clean {
-            self.was_clean = is_clean;
-            self.fade.begin();
-        }
-        let output = if is_clean { cleaned } else { *input };
-        output.map(|sample| self.fade.process([sample; 2])[0])
-    }
-
-    /// Mistura um resto do original, que muda aos poucos ao longo do bloco para não estalar.
-    fn restore_residue(&mut self, cleaned: &mut [f32; BLOCK], strength: f32) {
-        // O ouvido percebe em dB: ao quadrado, o meio do controle já tira bastante (-12 dB).
-        let target = (1.0 - strength).powi(2);
-        let step = (target - self.residue) / BLOCK as f32;
-        for (sample, original) in cleaned.iter_mut().zip(&self.previous) {
-            self.residue += step;
-            let voice = *sample / RNNOISE_SCALE;
-            *sample = voice + (original - voice) * self.residue;
-        }
-        self.residue = target;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::allocation_guard::assert_no_allocation;
+    use crate::{allocation_guard::assert_no_allocation, noise::wait_until_ready};
 
     fn settings(noise_suppression: bool, gate_enabled: bool) -> MicrophoneProcessing {
         MicrophoneProcessing {
@@ -235,6 +189,17 @@ mod tests {
     }
 
     #[test]
+    fn the_advanced_model_removes_far_more_noise() {
+        wait_until_ready();
+        let level = |suppression_model| {
+            let processing = MicrophoneProcessing { suppression_model, ..settings(true, false) };
+            rms(&Bench::new(processing).noise(240_000)[192_000..])
+        };
+        let (light, advanced) = (level(SuppressionModel::Light), level(SuppressionModel::Advanced));
+        assert!(advanced < light / 5.0, "{advanced} contra {light}");
+    }
+
+    #[test]
     fn strength_sets_how_much_noise_stays() {
         let level = |suppression_strength| {
             let processing = MicrophoneProcessing { suppression_strength, ..settings(true, false) };
@@ -246,28 +211,24 @@ mod tests {
         assert!(level(1.0) < level(0.5));
     }
 
-    /// Com a força no meio, o original volta alinhado com a voz limpa; fora de hora, soaria oco.
-    #[test]
-    fn the_original_comes_back_in_step_with_the_clean_voice() {
-        let mut suppressor = NoiseSuppressor::new();
-        let ramp =
-            |block: usize| std::array::from_fn(|index| (block * BLOCK + index) as f32 * 1e-5);
-        suppressor.process(&ramp(0), Some(0.0));
-        suppressor.process(&ramp(1), Some(0.0));
-        let output = suppressor.process(&ramp(2), Some(0.0));
-        let expected: [f32; BLOCK] = ramp(1);
-        assert!((output[BLOCK - 1] - expected[BLOCK - 1]).abs() < 1e-5);
-    }
-
     #[test]
     fn settings_change_while_running_without_clicks() {
         let mut bench = Bench::new(settings(false, false));
         let tone = |index: usize| 0.3 * (index as f32 * std::f32::consts::TAU / 240.0).sin();
         let mut output = bench.run(9_600, tone);
+        wait_until_ready();
         for (suppression, gate) in [(true, false), (false, true), (true, true), (false, false)] {
-            for suppression_strength in [1.0, 0.3] {
-                let processing =
-                    MicrophoneProcessing { suppression_strength, ..settings(suppression, gate) };
+            for (suppression_model, suppression_strength) in [
+                (SuppressionModel::Light, 1.0),
+                (SuppressionModel::Advanced, 1.0),
+                (SuppressionModel::Advanced, 0.3),
+                (SuppressionModel::Light, 0.3),
+            ] {
+                let processing = MicrophoneProcessing {
+                    suppression_model,
+                    suppression_strength,
+                    ..settings(suppression, gate)
+                };
                 bench.settings.update(&processing);
                 output.extend(bench.run(9_600, tone));
             }

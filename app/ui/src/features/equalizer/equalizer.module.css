@@ -1,13 +1,18 @@
-.trigger {
+.channels {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2);
-  width: 100%;
-  min-height: calc(var(--space) * 8);
-  padding: 0 var(--s2);
+  gap: var(--s1);
+  min-width: 0;
+  margin-left: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chip {
+  flex: none;
+  min-height: calc(var(--space) * 7);
+  padding: 0 var(--s3);
   border: calc(var(--space) / 4) solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -15,82 +20,139 @@
   cursor: pointer;
 }
 
-.trigger:hover {
+.chip:hover,
+.preset:hover {
   color: var(--text);
 }
 
-.trigger:focus-visible,
-.slider:focus-visible {
-  outline: calc(var(--space) / 2) solid var(--primary);
-  outline-offset: calc(var(--space) / 2);
+.chip[aria-pressed='true'] {
+  border-color: var(--channel-color, var(--primary));
+  color: var(--text);
+  font-weight: var(--font-weight-semibold);
 }
 
-.current {
+.chip:focus-visible,
+.preset:focus-visible {
+  outline: calc(var(--space) / 2) solid var(--primary);
+  outline-offset: calc(var(--space) / -2);
+}
+
+/* A lista ocupa a altura que o editor deixar, e rola sozinha. */
+.columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(calc(var(--space) * 56), 2fr) 5fr;
+  gap: var(--s4);
+  min-height: calc(var(--space) * 90);
+}
+
+.library {
+  position: relative;
+}
+
+.libraryContent {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.presets {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.presetRow {
+  display: flex;
+  align-items: center;
+}
+
+.preset {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: calc(var(--space) * 9);
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.preset[aria-pressed='true'] {
+  background: var(--surface-hover);
+  color: var(--text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.presetName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.dialog {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
 }
 
-.row {
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.editorHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: calc(var(--space) * 9);
+}
+
+.current {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reset {
+  margin-left: auto;
+}
+
+.save {
   display: flex;
   align-items: flex-start;
   gap: var(--s3);
 }
 
-.row > :first-child {
+.save > :first-child {
   flex: 1;
   min-width: 0;
 }
 
 /* Na linha do campo, e não na do rótulo. */
-.row > button {
+.save > button {
   margin-top: calc(var(--space) * 4.75);
-}
-
-.bands {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s1);
-}
-
-.band {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--s2);
-  min-width: 0;
-}
-
-.slider {
-  height: calc(var(--space) * 40);
-  margin: 0;
-  accent-color: var(--primary);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  direction: rtl;
-  writing-mode: vertical-lr;
-}
-
-.gain {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-.frequency {
-  color: var(--text-muted);
-  font-size: var(--font-size-sm);
-}
-
-@media (max-height: 600px) {
-  .slider {
-    height: calc(var(--space) * 28);
-  }
 }

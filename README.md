@@ -9,8 +9,8 @@ Mixer de som para Windows 11, com um volume para cada tipo de programa e duas mi
 - **Canais livres:** jogo, chat, mídia e quantos mais você criar. Cada programa entra no canal que você escolher, com o nome que você quiser.
 - **Modo live:** cada canal tem um volume para você e outro para a transmissão.
 - **Volume bloqueado:** trave o volume dos canais que nunca mudam, como o microfone. O mudo continua livre.
-- **Equalizador:** dez faixas em cada canal, com ajustes prontos para jogo, música e voz, e os que você salvar.
-- **Microfone:** redução de ruído com força ajustável, silêncio entre falas e um mudo que vale também no Discord e no Teams. O teste grava 8 segundos e toca o antes e o depois.
+- **Equalizador:** 31 faixas em cada canal, com ajustes prontos para jogos, música, filmes, vídeos e voz, e os que você salvar.
+- **Microfone:** redução de ruído com dois tipos e força ajustável, silêncio entre falas e um mudo que vale também no Discord e no Teams. O teste grava 8 segundos e toca o antes e o depois.
 - **Aviso na tela:** mostra o volume ao mudar e avisa quando o microfone está mudo.
 - **Volta segura:** se o app fechar ou cair, um vigia baixa o volume e devolve o som às suas caixas. É opcional.
 - **Stream Dock:** plugin próprio para Ajazz AKP03E e MiraBox.
@@ -29,7 +29,7 @@ Sem conta, sem telemetria e sem anúncios. A API do app só atende o próprio co
 2. Baixe o `Telstar-<versão>-instalador.exe` em [Releases](https://github.com/Ishtar-Sink/Telstar/releases) e abra. Não precisa de administrador.
 3. O instalador ainda não é assinado, então o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações** e em **Executar assim mesmo**. O `SHA256SUMS.txt` da mesma página serve para conferir o arquivo.
 4. No Telstar, abra **Configurações › Dispositivos**, clique em **Escolher os cabos por mim** e escolha suas caixas e seu microfone.
-5. Abaixe o volume das caixas e ligue **Cuidar da saída padrão do Windows**.
+5. Abaixe o volume das caixas e ligue **Assumir o som do Windows**.
 
 Nos outros programas:
 
@@ -45,6 +45,7 @@ Para o Stream Dock, extraia o `Telstar-<versão>-stream-dock.zip` em `%APPDATA%\
 ## Limites conhecidos
 
 - O som chega às caixas com cerca de 55 a 65 ms de atraso.
+- A redução de ruído avançada atrasa a sua voz em 50 ms; a leve, em 10 ms.
 - Os sons do Windows só entram no canal Sistema quando o cabo é a saída padrão.
 - Ainda não há som surround.
 
@@ -66,4 +67,4 @@ pnpm --dir controller/stream-dock install && pnpm --dir controller/stream-dock c
 
 ## Licença
 
-[AGPL-3.0](LICENSE).
+[AGPL-3.0](LICENSE). A redução de ruído avançada usa o modelo [DPDFNet](https://github.com/ceva-ip/DPDFNet), da Ceva, sob [Apache-2.0](crates/engine/models/LICENSE-dpdfnet).

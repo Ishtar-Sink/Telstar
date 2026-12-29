@@ -23,14 +23,16 @@ async function openMicrophone(fail?: string) {
 }
 
 describe('redução de ruído', () => {
-  it('muda a força sem mexer no resto', async () => {
-    const { commands } = await openMicrophone();
+  it('muda o tipo e a força sem mexer no resto', async () => {
+    const { commands, user } = await openMicrophone();
+    await user.click(screen.getByRole('radio', { name: 'Avançada' }));
     fireEvent.change(screen.getByRole('slider', { name: 'Força' }), { target: { value: '0.5' } });
-    await waitFor(() => expect(commands).toHaveLength(1));
-    expect(commands[0]).toEqual({
+    await waitFor(() => expect(commands).toHaveLength(2));
+    expect(commands[1]).toEqual({
       type: 'setMicrophoneProcessing',
       settings: {
         noiseSuppression: true,
+        suppressionModel: 'advanced',
         suppressionStrength: 0.5,
         gateEnabled: false,
         gateThresholdDb: -45,

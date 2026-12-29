@@ -32,7 +32,11 @@ export interface Channel {
 }
 
 /** Centro de cada faixa do equalizador, em Hz. */
-export const BAND_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
+/** Terços de oitava, em Hz. */
+export const BAND_FREQUENCIES = [
+  20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
+  2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
+] as const;
 export const MAX_BAND_DB = 12;
 
 export interface Equalizer {
@@ -42,7 +46,7 @@ export interface Equalizer {
   bands: number[];
 }
 
-export type PresetGroup = 'general' | 'game' | 'music' | 'voice' | 'custom';
+export type PresetGroup = 'general' | 'game' | 'music' | 'video' | 'voice' | 'custom';
 
 export interface EqualizerPreset {
   id: string;
@@ -54,8 +58,12 @@ export interface EqualizerPreset {
 export type DeviceRole = 'sink' | 'monitor' | 'stream' | 'microphone' | 'virtualMicrophone';
 export type Devices = Record<DeviceRole, string | null>;
 
+/** `light` é o RNNoise; `advanced` limpa mais, com mais processador e atraso. */
+export type SuppressionModel = 'light' | 'advanced';
+
 export interface MicrophoneProcessing {
   noiseSuppression: boolean;
+  suppressionModel: SuppressionModel;
   /** De 0 a 1. */
   suppressionStrength: number;
   gateEnabled: boolean;

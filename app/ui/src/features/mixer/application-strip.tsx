@@ -13,9 +13,16 @@ interface ApplicationStripProps {
   channels: Channel[];
   applications: ChannelApplication[];
   isDefault: boolean;
+  onOpenEqualizer: () => void;
 }
 
-export function ApplicationStrip({ channel, channels, applications, isDefault }: ApplicationStripProps) {
+export function ApplicationStrip({
+  channel,
+  channels,
+  applications,
+  isDefault,
+  onOpenEqualizer,
+}: ApplicationStripProps) {
   const { execute } = useMixerActions();
   const { isOver, dropHandlers } = useApplicationDrop((executable) => {
     const isHere = applications.some((application) => application.executable === executable);
@@ -30,7 +37,7 @@ export function ApplicationStrip({ channel, channels, applications, isDefault }:
       levels={channel.levels}
       locked={channel.locked}
       menu={<ChannelMenu channel={channel} channels={channels} isDefault={isDefault} />}
-      equalizer={<EqualizerButton channel={channel} />}
+      equalizer={<EqualizerButton channel={channel} onOpen={onOpenEqualizer} />}
       isDropTarget={isOver}
       {...dropHandlers}
     >
