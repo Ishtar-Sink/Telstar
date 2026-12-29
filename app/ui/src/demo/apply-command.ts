@@ -1,4 +1,5 @@
 import {
+  CALLS,
   FULL_LEVEL,
   MASTER,
   type Channel,
@@ -86,7 +87,7 @@ export function applyCommand(state: MixerState, command: Command): MixerState {
     case 'setLeveling':
       return updateById(state, command.channel, { leveling: clamp(command.strength, 0, 1) });
     case 'setDevice':
-      return { ...state, devices: { ...state.devices, [command.role]: command.device } };
+      return setDevice(state, command);
     case 'setMicrophoneProcessing':
       return { ...state, microphone: command.settings };
     case 'setOverlay':
@@ -261,6 +262,14 @@ function removeChannel(state: MixerState, id: string): MixerState {
     channels: state.channels.filter((channel) => channel.id !== id),
     routes: Object.fromEntries(Object.entries(state.routes).filter(([, target]) => target !== id)),
   };
+}
+
+/** As chamadas nascem no canal de conversa; a rota que o usuário escolher depois fica. */
+function setDevice(state: MixerState, { role, device }: CommandOf<'setDevice'>): MixerState {
+  const next = { ...state, devices: { ...state.devices, [role]: device } };
+  const hasChat = state.channels.some((channel) => channel.id === 'chat');
+  if (role !== 'calls' || !device || !hasChat || state.routes[CALLS]) return next;
+  return { ...next, routes: { ...state.routes, [CALLS]: 'chat' } };
 }
 
 function routeApplication(

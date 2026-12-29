@@ -11,32 +11,39 @@ pub struct Session {
     pub is_active: bool,
 }
 
-/// Lista quem tem sessão de som no cabo de entrada.
+/// Lista quem tem sessão de som num dispositivo.
 #[derive(Default)]
-pub struct SinkWatcher {
-    open: Option<OpenSink>,
+pub struct SessionWatcher {
+    open: Option<OpenDevice>,
 }
 
-struct OpenSink {
+struct OpenDevice {
     id: DeviceId,
     device: Device,
     manager: AudioSessionManager,
 }
 
-impl SinkWatcher {
+impl SessionWatcher {
     pub fn sessions(&mut self, id: &DeviceId) -> Result<Vec<Session>, StreamError> {
         // Fica guardado só se funcionar: depois de um erro, a próxima consulta reabre do zero.
-        let sink = match self.open.take() {
-            Some(sink) if sink.id == *id => sink,
-            _ => OpenSink::open(id)?,
+        let device = match self.open.take() {
+            Some(open) if open.id == *id => open,
+            _ => OpenDevice::open(id)?,
         };
-        let sessions = sink.sessions()?;
-        self.open = Some(sink);
+        let sessions = device.sessions()?;
+        self.open = Some(device);
         Ok(sessions)
+    }
+
+    /// Algum programa além do Telstar toca ou grava agora neste dispositivo.
+    pub fn is_used_by_others(&mut self, id: &DeviceId) -> Result<bool, StreamError> {
+        let own_id = std::process::id();
+        let sessions = self.sessions(id)?;
+        Ok(sessions.iter().any(|session| session.is_active && session.process != own_id))
     }
 }
 
-impl OpenSink {
+impl OpenDevice {
     fn open(id: &DeviceId) -> Result<Self, StreamError> {
         let device = devices::open(id)?;
         let manager = device.get_iaudiosessionmanager()?;

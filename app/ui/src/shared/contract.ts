@@ -2,6 +2,8 @@
 
 /** Chave dos sons do próprio Windows em `routes`: eles não vêm de um executável. */
 export const SYSTEM_SOUNDS = 'system-sounds';
+/** Nome reservado do som que chega pela entrada de chamadas. */
+export const CALLS = 'calls';
 
 export const MASTER = 'master';
 
@@ -58,11 +60,20 @@ export interface EqualizerPreset {
   bands: number[];
 }
 
-export type DeviceRole = 'sink' | 'monitor' | 'stream' | 'microphone' | 'virtualMicrophone';
+export type DeviceRole =
+  | 'sink'
+  | 'monitor'
+  | 'stream'
+  | 'microphone'
+  | 'virtualMicrophone'
+  | 'calls';
 export type Devices = Record<DeviceRole, string | null>;
 
-/** `light` é o RNNoise; `advanced` limpa mais, com mais processador e atraso. */
-export type SuppressionModel = 'light' | 'advanced';
+/**
+ * `light` é o RNNoise; `advanced` limpa mais, com mais processador e atraso; `nvidia` roda na placa
+ * de vídeo, com um componente instalado à parte.
+ */
+export type SuppressionModel = 'light' | 'advanced' | 'nvidia';
 
 export interface MicrophoneProcessing {
   noiseSuppression: boolean;
@@ -155,8 +166,12 @@ export interface StreamStatus {
   detail: string | null;
 }
 
+/** Componente que o usuário instala à parte. */
+export type OptionalFilter = 'missing' | 'installed' | 'failed';
+
 export interface EngineStatus {
   streams: StreamStatus[];
+  nvidiaFilter: OptionalFilter;
 }
 
 export type LevelPeak = Record<Mix, number>;

@@ -1,4 +1,4 @@
-import { BAND_FREQUENCIES } from '../shared/contract';
+import { BAND_FREQUENCIES, CALLS } from '../shared/contract';
 import type {
   AudioApplication,
   AudioDevice,
@@ -30,6 +30,13 @@ export const DEMO_APPLICATIONS: AudioApplication[] = [
   { executable: 'pathofexile.exe', displayName: 'Path of Exile 2', active: true },
   { executable: 'steam.exe', displayName: 'Steam', active: false },
 ];
+
+/** Entra na lista quando há uma entrada de chamadas escolhida. */
+export const DEMO_CALLS: AudioApplication = {
+  executable: CALLS,
+  displayName: 'Chamadas',
+  active: true,
+};
 
 /** Liga dez oitavas por retas, como `crates/core/src/equalizer.rs`. */
 function fromOctaves(octaves: number[]): number[] {
@@ -72,6 +79,7 @@ const CONFIGURED_DEVICES: Devices = {
   stream: 'cable-a-in',
   microphone: 'usb-mic',
   virtualMicrophone: 'cable-b-in',
+  calls: null,
 };
 
 export const NO_DEVICES: Devices = {
@@ -80,6 +88,7 @@ export const NO_DEVICES: Devices = {
   stream: null,
   microphone: null,
   virtualMicrophone: null,
+  calls: null,
 };
 
 export const DEVICE_ROLES = Object.keys(NO_DEVICES) as DeviceRole[];

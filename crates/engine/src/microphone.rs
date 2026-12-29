@@ -1,7 +1,7 @@
 //! Tratamento da voz: redução de ruído, gate e volta ao estéreo.
 
 use std::sync::{
-    atomic::{AtomicBool, Ordering::Relaxed},
+    atomic::{AtomicBool, AtomicU8, Ordering::Relaxed},
     Arc,
 };
 
@@ -18,7 +18,9 @@ use crate::{
 #[derive(Debug)]
 pub struct MicrophoneSettings {
     noise_suppression: AtomicBool,
-    uses_advanced_model: AtomicBool,
+    suppression_model: AtomicU8,
+    /// Sem ninguém ouvindo, o modelo leve basta: ele mantém a barra de nível e gasta quase nada.
+    is_heard: AtomicBool,
     suppression_strength: AtomicF32,
     gate_enabled: AtomicBool,
     gate_threshold_db: AtomicF32,
@@ -29,7 +31,8 @@ impl MicrophoneSettings {
         noise::prepare(processing.suppression_model);
         Self {
             noise_suppression: AtomicBool::new(processing.noise_suppression),
-            uses_advanced_model: AtomicBool::new(uses_advanced_model(processing)),
+            suppression_model: AtomicU8::new(processing.suppression_model as u8),
+            is_heard: AtomicBool::new(true),
             suppression_strength: AtomicF32::new(processing.suppression_strength),
             gate_enabled: AtomicBool::new(processing.gate_enabled),
             gate_threshold_db: AtomicF32::new(processing.gate_threshold_db),
@@ -39,15 +42,23 @@ impl MicrophoneSettings {
     pub fn update(&self, processing: &MicrophoneProcessing) {
         noise::prepare(processing.suppression_model);
         self.noise_suppression.store(processing.noise_suppression, Relaxed);
-        self.uses_advanced_model.store(uses_advanced_model(processing), Relaxed);
+        self.suppression_model.store(processing.suppression_model as u8, Relaxed);
         self.suppression_strength.store(processing.suppression_strength);
         self.gate_enabled.store(processing.gate_enabled, Relaxed);
         self.gate_threshold_db.store(processing.gate_threshold_db);
     }
-}
 
-fn uses_advanced_model(processing: &MicrophoneProcessing) -> bool {
-    processing.suppression_model == SuppressionModel::Advanced
+    pub fn set_heard(&self, is_heard: bool) {
+        self.is_heard.store(is_heard, Relaxed);
+    }
+
+    fn model_in_use(&self) -> SuppressionModel {
+        let chosen = self.suppression_model.load(Relaxed);
+        [SuppressionModel::Advanced, SuppressionModel::Nvidia]
+            .into_iter()
+            .find(|model| self.is_heard.load(Relaxed) && *model as u8 == chosen)
+            .unwrap_or(SuppressionModel::Light)
+    }
 }
 
 /// Um bloco pronto para as mesas e o que o gate viu nele.
@@ -98,9 +109,8 @@ impl MicrophoneChain {
     }
 
     fn suppression(&self) -> Suppression {
-        let is_advanced = self.settings.uses_advanced_model.load(Relaxed);
         Suppression {
-            model: if is_advanced { SuppressionModel::Advanced } else { SuppressionModel::Light },
+            model: self.settings.model_in_use(),
             strength: self.settings.suppression_strength.load(),
         }
     }
@@ -197,6 +207,31 @@ mod tests {
         };
         let (light, advanced) = (level(SuppressionModel::Light), level(SuppressionModel::Advanced));
         assert!(advanced < light / 5.0, "{advanced} contra {light}");
+    }
+
+    #[test]
+    fn without_listeners_the_light_model_takes_over() {
+        for model in [SuppressionModel::Advanced, SuppressionModel::Nvidia] {
+            let processing =
+                MicrophoneProcessing { suppression_model: model, ..settings(true, false) };
+            let bench = Bench::new(processing);
+            assert_eq!(bench.settings.model_in_use(), model);
+            bench.settings.set_heard(false);
+            assert_eq!(bench.settings.model_in_use(), SuppressionModel::Light);
+            bench.settings.set_heard(true);
+            assert_eq!(bench.settings.model_in_use(), model);
+        }
+    }
+
+    /// Fora do Windows o componente nunca existe, como num computador sem ele.
+    #[test]
+    #[cfg(not(windows))]
+    fn without_the_nvidia_component_the_light_model_holds() {
+        let level = |suppression_model| {
+            let processing = MicrophoneProcessing { suppression_model, ..settings(true, false) };
+            rms(&Bench::new(processing).noise(240_000)[192_000..])
+        };
+        assert_eq!(level(SuppressionModel::Nvidia), level(SuppressionModel::Light));
     }
 
     #[test]

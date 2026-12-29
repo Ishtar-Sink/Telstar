@@ -18,20 +18,28 @@ const suppression: Control = {
   change: ({ noiseSuppression }) => ({ noiseSuppression: !noiseSuppression }),
 };
 
-const model: Control = {
+type SuppressionModel = NonNullable<MicrophoneProcessing["suppressionModel"]>;
+
+const MODEL_NAMES: Record<SuppressionModel, string> = {
+  light: "Leve",
+  advanced: "Avançada",
+  nvidia: "NVIDIA",
+};
+
+/** Alterna entre a redução leve e outra. */
+const modelSwitch = (heavy: SuppressionModel): Control => ({
   render({ noiseSuppression, suppressionModel }) {
     if (!suppressionModel) return OUTDATED_APP_VISUAL;
     if (!noiseSuppression) return { title: "Redução\nDesligada", state: 0 };
-    const name = suppressionModel === "advanced" ? "Avançada" : "Leve";
-    return { title: `Redução\n${name}`, state: 1 };
+    return { title: `Redução\n${MODEL_NAMES[suppressionModel]}`, state: 1 };
   },
   change({ noiseSuppression, suppressionModel }) {
     if (!suppressionModel) return undefined;
     // Com a redução desligada, o tipo não se ouve: o primeiro toque a liga como estava.
     if (!noiseSuppression) return { noiseSuppression: true };
-    return { suppressionModel: suppressionModel === "advanced" ? "light" : "advanced" };
+    return { suppressionModel: suppressionModel === heavy ? "light" : heavy };
   },
-};
+});
 
 const gate: Control = {
   render: ({ gateEnabled: isOn }) => ({
@@ -41,7 +49,12 @@ const gate: Control = {
   change: ({ gateEnabled }) => ({ gateEnabled: !gateEnabled }),
 };
 
-const CONTROLS: Record<string, Control> = { suppression, model, gate };
+const CONTROLS: Record<string, Control> = {
+  suppression,
+  model: modelSwitch("advanced"),
+  "model-nvidia": modelSwitch("nvidia"),
+  gate,
+};
 
 function chosenControl(settings: RawSettings): Control {
   const name = readText(settings.control, DEFAULT_SETTINGS["microphone-processing"].control);

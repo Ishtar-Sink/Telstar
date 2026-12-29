@@ -31,6 +31,13 @@ pub fn default_output() -> Option<DeviceId> {
     DeviceEnumerator::new().ok()?.get_default_device(Direction::Render).ok()?.get_id().ok()
 }
 
+/// Dispositivos que gravam, físicos ou não. Quem chama já entrou no COM.
+pub fn recording_ids() -> Result<Vec<DeviceId>, StreamError> {
+    let devices = DeviceEnumerator::new()?.get_device_collection(Direction::Capture)?;
+    let ids = (&devices).into_iter().filter_map(|device| device.ok()?.get_id().ok()).collect();
+    Ok(ids)
+}
+
 fn enumerate() -> Result<Vec<AudioDevice>, WasapiError> {
     let enumerator = DeviceEnumerator::new()?;
     let mut devices = Vec::new();

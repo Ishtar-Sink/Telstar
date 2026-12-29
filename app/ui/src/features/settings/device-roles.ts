@@ -7,6 +7,8 @@ export interface DeviceRoleInfo {
   direction: AudioDevice['direction'];
   /** Dispositivo físico, e não um cabo virtual. */
   isPhysical?: boolean;
+  /** O mixer funciona por inteiro sem ele. */
+  isOptional?: boolean;
 }
 
 export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
@@ -39,8 +41,17 @@ export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
   {
     role: 'virtualMicrophone',
     title: 'Microfone tratado',
-    purpose: 'Leva a voz processada aos outros programas.',
+    purpose: 'Leva só a voz processada, sem o resto da mixagem Live.',
     direction: 'output',
+    isOptional: true,
+  },
+  {
+    role: 'calls',
+    title: 'Entrada de chamadas',
+    purpose:
+      'Recebe o som de chamadas que não chega pela saída padrão, como as do Teams. Vira “Chamadas” no mixer.',
+    direction: 'output',
+    isOptional: true,
   },
 ];
 

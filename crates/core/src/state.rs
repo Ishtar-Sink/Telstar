@@ -62,6 +62,8 @@ pub enum DeviceRole {
     Microphone,
     /// Cabo virtual que aparece como microfone para Discord e jogos.
     VirtualMicrophone,
+    /// Cabo virtual onde tocam os programas de chamada que o Windows não deixa capturar.
+    Calls,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -72,6 +74,7 @@ pub struct Devices {
     pub stream: Option<DeviceId>,
     pub microphone: Option<DeviceId>,
     pub virtual_microphone: Option<DeviceId>,
+    pub calls: Option<DeviceId>,
 }
 
 impl Devices {
@@ -82,6 +85,7 @@ impl Devices {
             DeviceRole::Stream => self.stream.as_ref(),
             DeviceRole::Microphone => self.microphone.as_ref(),
             DeviceRole::VirtualMicrophone => self.virtual_microphone.as_ref(),
+            DeviceRole::Calls => self.calls.as_ref(),
         }
     }
 
@@ -92,6 +96,7 @@ impl Devices {
             DeviceRole::Stream => &mut self.stream,
             DeviceRole::Microphone => &mut self.microphone,
             DeviceRole::VirtualMicrophone => &mut self.virtual_microphone,
+            DeviceRole::Calls => &mut self.calls,
         };
         *slot = id;
     }
@@ -106,6 +111,8 @@ pub enum SuppressionModel {
     Light,
     /// Limpa mais, com mais processador e atraso.
     Advanced,
+    /// Roda na placa de vídeo, com um componente que o usuário instala à parte.
+    Nvidia,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -220,6 +227,9 @@ pub struct MixerState {
 /// Chave dos sons do próprio Windows em [`MixerState::routes`]: eles não vêm de um executável.
 pub const SYSTEM_SOUNDS: &str = "system-sounds";
 const SYSTEM_CHANNEL: &str = "system";
+/// Chave da entrada de chamadas em [`MixerState::routes`]: nela, os programas chegam já somados.
+pub const CALLS: &str = "calls";
+const CHAT_CHANNEL: &str = "chat";
 /// Uma caixa pode ser muito mais alta que o fone de antes: a primeira vez nela começa baixa.
 const NEW_MONITOR_VOLUME: f32 = 0.4;
 
@@ -245,7 +255,7 @@ impl Default for MixerState {
             master: MixLevels { monitor: Level::new(0.7), stream: Level::new(1.0) },
             channels: vec![
                 application("game", "Jogo", "#10b981"),
-                application("chat", "Chat", "#38bdf8"),
+                application(CHAT_CHANNEL, "Chat", "#38bdf8"),
                 application("media", "Mídia", "#ec4899"),
                 application("aux", "Auxiliar", "#8b5cf6"),
                 system,
@@ -291,6 +301,14 @@ impl MixerState {
         self.devices.monitor = device;
     }
 
+    /// Escolhe o cabo das chamadas. Na primeira vez, elas começam no canal Chat, se ele existe.
+    pub(crate) fn set_calls(&mut self, device: Option<DeviceId>) {
+        if device.is_some() && self.channel(CHAT_CHANNEL).is_some() {
+            self.routes.entry(CALLS.into()).or_insert_with(|| CHAT_CHANNEL.into());
+        }
+        self.devices.calls = device;
+    }
+
     pub fn channel(&self, id: &str) -> Option<&Channel> {
         self.channels.iter().find(|channel| channel.id == id)
     }
@@ -322,6 +340,9 @@ impl MixerState {
         }
         if executable == SYSTEM_SOUNDS {
             return "Sons do sistema".into();
+        }
+        if executable == CALLS {
+            return "Chamadas".into();
         }
         let mut letters = executable.strip_suffix(".exe").unwrap_or(executable).chars();
         letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()

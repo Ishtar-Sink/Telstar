@@ -90,13 +90,24 @@ Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados
 
 ## Voz e teste do microfone
 
-- A redução de ruído tem dois tipos, em `crates/engine/src/noise`: `light` (RNNoise, 10 ms de atraso) e `advanced` (DPDFNet2, 50 ms). O tipo fica em `MicrophoneProcessing::suppression_model`.
+- A redução de ruído tem três tipos, em `crates/engine/src/noise`: `light` (RNNoise, 10 ms de atraso), `advanced` (DPDFNet2, 50 ms) e `nvidia` (70 ms, na placa de vídeo). O tipo fica em `MicrophoneProcessing::suppression_model`.
 - O modelo avançado vai dentro do executável e só é aberto quando alguém o escolhe, fora da linha do microfone. Até a voz dele ficar pronta, o leve segura.
-- Os dois devolvem a voz limpa. A força decide quanto do som original volta: `resto = (1 - força)²`.
+- O filtro da NVIDIA é o Audio Effects SDK, que o usuário instala à parte. `noise/nvidia` procura a pasta em `NVAFX_SDK_DIR` e no lugar padrão, e abre a DLL só quando o tipo é escolhido. Sem o componente, ou se ele falhar, o leve segura e `EngineStatus::nvidia_filter` diz o motivo.
+- **Pausa:** dez segundos depois do último ouvinte, qualquer tipo passa para o leve, e o modelo escolhido é fechado. Conta como ouvinte (`wasapi/listeners.rs`) outro programa que grave de qualquer entrada, menos do microfone físico, ou que use o cabo da live ou o do microfone tratado. Também conta ouvir o próprio microfone ou estar com a tela de ajustes aberta. Na dúvida, não pausa. A voz nunca sai sem tratamento.
+- Os três devolvem a voz limpa. A força decide quanto do som original volta: `resto = (1 - força)²`.
 - O teste grava até 8 s do microfone **cru** e toca em repetição, passando pelos ajustes atuais. A gravação fica só na memória e some ao trocar de microfone ou fechar o app.
 - A gravação toca só na mixagem `monitor`, mesmo com o microfone mudo nas caixas. A voz ao vivo segue normal para a live e para as chamadas.
 - `TestDeck` (`crates/engine/src/microphone_test.rs`) roda na linha do microfone. O teste não faz parte do `MixerState` nem da API local: a tela usa `get_microphone_test` e `control_microphone_test`.
 - Um teste esquecido para sozinho depois de 2 minutos.
+
+## Entrada de chamadas
+
+O Windows devolve silêncio na captura por programa quando o som é marcado como comunicação, como nas chamadas do Teams. A captura do dispositivo inteiro não tem esse limite.
+
+- O papel `calls` é um cabo só para esses programas. `capture::run_device` grava o que ele toca.
+- A soma entra no mixer como um programa de nome reservado, `calls`, com volume, canal e barra próprios. Na primeira escolha, vai para o canal `chat`.
+- Todos os programas nesse cabo viram uma fonte só.
+- O papel falha, com explicação, se o dispositivo já for um dos outros do mixer: capturar o que o próprio motor toca poria o som em círculo.
 
 ## Equalizador
 
@@ -116,7 +127,7 @@ Com `Channel::locked`, `setVolume` e `adjustVolume` naquele canal são recusados
 
 ## No mixer do Windows
 
-Só a saída que o usuário ouve aparece. Os cabos e a captura dos programas entram numa sessão escondida, criada em `crates/engine/src/wasapi/hidden_session.rs` nos quatro dispositivos do mixer. Se um programa tocar em outro dispositivo, a captura ainda cria uma linha lá.
+Só a saída que o usuário ouve aparece. Os cabos e a captura dos programas entram numa sessão escondida, criada em `crates/engine/src/wasapi/hidden_session.rs` nos cinco dispositivos do mixer. Se um programa tocar em outro dispositivo, a captura ainda cria uma linha lá.
 
 ## O vigia
 

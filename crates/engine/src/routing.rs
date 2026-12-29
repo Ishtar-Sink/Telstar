@@ -210,6 +210,11 @@ impl Routing {
         self.table().state.devices.clone()
     }
 
+    /// O usuário escuta o próprio microfone.
+    pub fn is_microphone_monitored(&self) -> bool {
+        SourceKind::Microphone.gain(&self.table().state, Output::Monitor) > 0.0
+    }
+
     pub fn add_source(&self, kind: SourceKind) -> Arc<SourceControl> {
         let control = Arc::new(SourceControl::default());
         let mut table = self.table();

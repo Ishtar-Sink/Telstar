@@ -4,6 +4,8 @@ export const MASTER_LABEL = "Geral";
 
 /** Chave dos sons do próprio Windows, que não vêm de um executável. */
 export const SYSTEM_SOUNDS = "system-sounds";
+/** Chave do som que chega pela entrada de chamadas. */
+export const CALLS = "calls";
 
 export type MixSelection = "monitor" | "stream" | "both";
 
@@ -39,7 +41,7 @@ export interface EqualizerPreset {
 /** O comando leva as configurações inteiras; as que o plugin não usa passam intactas. */
 export interface MicrophoneProcessing {
   noiseSuppression: boolean;
-  suppressionModel?: "light" | "advanced";
+  suppressionModel?: "light" | "advanced" | "nvidia";
   gateEnabled: boolean;
 }
 
@@ -61,6 +63,8 @@ export interface MixerState {
     stream: string | null;
     microphone: string | null;
     virtualMicrophone: string | null;
+    /** Ausente num app anterior à 0.7.0. */
+    calls?: string | null;
   };
 }
 

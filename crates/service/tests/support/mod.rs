@@ -41,6 +41,7 @@ impl AudioEngine for FakeEngine {
                 .iter()
                 .map(|&role| StreamStatus { role, health: StreamHealth::Running, detail: None })
                 .collect(),
+            ..Default::default()
         }
     }
 

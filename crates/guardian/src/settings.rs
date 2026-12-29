@@ -44,7 +44,7 @@ impl From<&MixerState> for Settings {
             manage_default_device: state.behavior.manage_default_device,
             sink: devices.sink.clone(),
             monitor: devices.monitor.clone(),
-            other_cables: [&devices.stream, &devices.virtual_microphone]
+            other_cables: [&devices.stream, &devices.virtual_microphone, &devices.calls]
                 .into_iter()
                 .flatten()
                 .cloned()
@@ -96,7 +96,7 @@ mod tests {
 
     fn state(sink: &str) -> String {
         format!(
-            r#"{{"devices":{{"sink":"{sink}","monitor":"speakers","stream":"live"}},
+            r#"{{"devices":{{"sink":"{sink}","monitor":"speakers","stream":"live","calls":"calls"}},
                 "behavior":{{"manageDefaultDevice":true}}}}"#
         )
     }
@@ -111,7 +111,7 @@ mod tests {
         fs::write(&path, state("cable-a")).unwrap();
         let settings = source.load();
         assert_eq!(settings.handover().unwrap().sink, "cable-a");
-        assert_eq!(settings.other_cables, ["live"]);
+        assert_eq!(settings.other_cables, ["live", "calls"]);
 
         fs::write(&path, state("cable-b")).unwrap();
         assert_eq!(source.load().sink.as_deref(), Some("cable-b"));

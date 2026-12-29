@@ -40,6 +40,17 @@ describe('redução de ruído', () => {
     });
   });
 
+  it('com o tipo NVIDIA e sem o componente, diz de onde instalar', async () => {
+    const { commands, user } = await openMicrophone();
+    expect(screen.queryByText('Componente da NVIDIA não instalado')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'NVIDIA' }));
+    expect(await screen.findByText('Componente da NVIDIA não instalado')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copiar endereço' })).toBeVisible();
+    await waitFor(() =>
+      expect(commands.at(-1)).toMatchObject({ settings: { suppressionModel: 'nvidia' } }),
+    );
+  });
+
   it('grava, compara as versões e para ao fechar', async () => {
     const { actions, user } = await openMicrophone();
     await user.click(screen.getByRole('button', { name: 'Gravar' }));

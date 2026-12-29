@@ -284,6 +284,7 @@ impl MixerState {
                 self.channels[position].leveling = within(strength, SLIDER_RANGE)?;
             }
             Command::SetDevice { role: DeviceRole::Monitor, device } => self.set_monitor(device),
+            Command::SetDevice { role: DeviceRole::Calls, device } => self.set_calls(device),
             Command::SetDevice { role, device } => self.devices.set(role, device),
             Command::SetMicrophoneProcessing { mut settings } => {
                 settings.gate_threshold_db = within(settings.gate_threshold_db, GATE_RANGE_DB)?;
@@ -570,7 +571,7 @@ fn valid_color(color: String) -> Result<String, CommandError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::BAND_COUNT;
+    use crate::{BAND_COUNT, CALLS};
 
     fn set_volume(target: &str, mix: MixSelection, volume: f32) -> Command {
         Command::SetVolume { target: target.into(), mix, volume }
@@ -613,6 +614,25 @@ mod tests {
         listen_on(&mut state, None);
         assert_eq!(listen_on(&mut state, Some("headset")), 0.9);
         assert_eq!(state.master.stream, MixerState::default().master.stream);
+    }
+
+    #[test]
+    fn calls_start_on_the_chat_channel_and_keep_the_chosen_one() {
+        let mut state = MixerState::default();
+        let set_calls = |state: &mut MixerState, device: Option<&str>| {
+            let device = device.map(Into::into);
+            state.apply(Command::SetDevice { role: DeviceRole::Calls, device }).unwrap();
+        };
+        assert_eq!(state.channel_for(CALLS), state.default_channel);
+        set_calls(&mut state, Some("cable-b"));
+        assert_eq!(state.channel_for(CALLS), "chat");
+        assert_eq!(state.devices.get(DeviceRole::Calls).unwrap(), "cable-b");
+
+        let (executable, channel) = (CALLS.into(), Some("media".into()));
+        state.apply(Command::RouteApplication { executable, channel }).unwrap();
+        set_calls(&mut state, None);
+        set_calls(&mut state, Some("cable-b"));
+        assert_eq!(state.channel_for(CALLS), "media");
     }
 
     fn preset_of(state: &MixerState, channel: &str) -> Option<String> {

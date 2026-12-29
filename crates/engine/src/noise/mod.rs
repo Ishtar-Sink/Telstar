@@ -1,16 +1,20 @@
-//! Redução de ruído da voz, com dois modelos à escolha.
+//! Redução de ruído da voz, com três modelos à escolha.
 
 mod advanced;
 mod light;
+pub mod nvidia;
 
 use telstar_core::SuppressionModel;
 
-use self::{advanced::Advanced, light::Light};
+use self::{advanced::Advanced, light::Light, nvidia::Nvidia};
 use crate::dsp::crossfade::Crossfade;
 
-/// 10 ms de voz: os dois modelos trabalham neste passo.
+/// 10 ms de voz: os modelos trabalham neste passo.
 pub const BLOCK: usize = 480;
 pub type Voice = [f32; BLOCK];
+/// O maior atraso entre os modelos, em blocos.
+const MAX_DELAY: usize = Nvidia::DELAY;
+const _: () = assert!(MAX_DELAY >= Advanced::DELAY && MAX_DELAY >= Light::DELAY);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Suppression {
@@ -29,8 +33,9 @@ pub fn prepare(model: SuppressionModel) {
 pub struct NoiseSuppressor {
     light: Light,
     advanced: Advanced,
+    nvidia: Nvidia,
     /// As últimas entradas, da mais nova para a mais velha.
-    history: [Voice; Advanced::DELAY + 1],
+    history: [Voice; MAX_DELAY + 1],
     /// Atraso da saída atual, em blocos. Zero é a voz original.
     delay: usize,
     /// Cada modelo atrasa a voz num tanto, então trocar precisa de emenda.
@@ -44,7 +49,8 @@ impl NoiseSuppressor {
         Self {
             light: Light::new(),
             advanced: Advanced::new(),
-            history: [[0.0; BLOCK]; Advanced::DELAY + 1],
+            nvidia: Nvidia::default(),
+            history: [[0.0; BLOCK]; MAX_DELAY + 1],
             delay: 0,
             fade: Crossfade::default(),
             residue: 0.0,
@@ -67,16 +73,27 @@ impl NoiseSuppressor {
         output.map(|sample| self.fade.process([sample; 2])[0])
     }
 
-    /// Enquanto o modelo avançado não tem voz pronta, o leve segura.
+    /// Enquanto o modelo escolhido não tem voz pronta, o leve segura.
     fn clean(&mut self, input: &Voice, suppression: Option<Suppression>) -> Option<(Voice, usize)> {
         let model = suppression.map(|it| it.model);
-        if model == Some(SuppressionModel::Advanced) {
-            if let Some(voice) = self.advanced.process(input) {
-                self.light.rest();
-                return Some((voice, Advanced::DELAY));
-            }
-        } else {
+        if model != Some(SuppressionModel::Advanced) {
             self.advanced.rest();
+        }
+        if model != Some(SuppressionModel::Nvidia) {
+            self.nvidia.rest();
+        }
+        let chosen = match model {
+            Some(SuppressionModel::Advanced) => {
+                self.advanced.process(input).map(|voice| (voice, Advanced::DELAY))
+            }
+            Some(SuppressionModel::Nvidia) => {
+                self.nvidia.process(input).map(|voice| (voice, Nvidia::DELAY))
+            }
+            Some(SuppressionModel::Light) | None => None,
+        };
+        if chosen.is_some() {
+            self.light.rest();
+            return chosen;
         }
         if model.is_none() {
             self.light.rest();

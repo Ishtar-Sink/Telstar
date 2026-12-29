@@ -40,6 +40,22 @@ pub fn run_process(
     })
 }
 
+/// Tudo o que toca num dispositivo, já somado.
+pub fn run_device(
+    device_id: &str,
+    mut feed: SourceFeed,
+    context: &WorkerContext,
+) -> Result<(), StreamError> {
+    // Um cliente de captura numa saída grava o que ela toca.
+    let client = devices::open(device_id)?.get_iaudioclient()?;
+    read_packets(client, Some(HIDDEN_SESSION), None, context, |packet, has_gap| {
+        feed.write(packet);
+        if has_gap {
+            feed.record_gap();
+        }
+    })
+}
+
 pub fn run_microphone(
     device_id: &str,
     settings: Arc<MicrophoneSettings>,
@@ -74,14 +90,14 @@ fn read_packets(
     let reader = client.get_audiocaptureclient()?;
     let mut buffer = vec![SILENCE; MAX_PACKET];
     client.start_stream()?;
-    if stall_limit.is_none() {
-        // Quem pode ficar calado conta como funcionando desde que o fluxo abriu.
-        context.pulse.beat();
-    }
 
     let mut is_first = true;
     let mut last_packet = Instant::now();
     while !context.should_stop() {
+        if stall_limit.is_none() {
+            // Quem pode ficar calado conta como funcionando enquanto o Windows responde.
+            context.pulse.beat();
+        }
         let _ = ready.wait_for_event(POLL_MS);
         while reader.get_next_packet_size()?.unwrap_or(0) > 0 {
             let (count, info) = reader.read_from_device(as_bytes_mut(&mut buffer))?;

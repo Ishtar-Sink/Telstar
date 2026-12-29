@@ -9,17 +9,18 @@ use std::{
     time::{Duration, Instant},
 };
 
-use telstar_core::{AudioApplication, DeviceId, DeviceRole, Devices};
+use telstar_core::{AudioApplication, DeviceId, DeviceRole, Devices, CALLS};
 
 use super::{
     capture, devices,
     error::StreamError,
     graph::Graph,
     hidden_session::{HiddenSessions, HIDDEN_SESSION},
+    listeners::Listeners,
     managed_stream::ManagedStream,
     process::{display_name, ProcessSnapshot},
     render,
-    sink::SinkWatcher,
+    sessions::SessionWatcher,
     worker::{enter_com, Worker},
     Shared,
 };
@@ -34,6 +35,8 @@ const INTERVAL: Duration = Duration::from_millis(500);
 const SHUTDOWN_LIMIT: Duration = Duration::from_secs(2);
 /// Várias rodadas: uma consulta lenta não pode parecer um cabo quebrado.
 const SINK_MAX_SILENCE: Duration = Duration::from_secs(3);
+/// Um programa que fecha e reabre o microfone em seguida não derruba a redução de ruído.
+const UNHEARD_LIMIT: Duration = Duration::from_secs(10);
 
 /// Programa que toca, ou pode tocar, na entrada.
 struct Program {
@@ -53,8 +56,12 @@ pub struct Supervisor {
     graph: Graph,
     outputs: [DeviceSlot; 3],
     microphone: DeviceSlot,
+    listeners: Listeners,
+    heard_at: Instant,
+    calls: DeviceSlot,
+    calls_sessions: SessionWatcher,
     hidden_sessions: HiddenSessions,
-    sink: SinkWatcher,
+    sink: SessionWatcher,
     sink_pulse: Arc<Pulse>,
     captures: HashMap<ProcessKey, (ProcessInfo, ManagedStream)>,
     display_names: HashMap<ProcessKey, String>,
@@ -69,8 +76,12 @@ impl Supervisor {
             graph,
             outputs: Default::default(),
             microphone: DeviceSlot::default(),
+            listeners: Listeners::default(),
+            heard_at: Instant::now(),
+            calls: DeviceSlot::default(),
+            calls_sessions: SessionWatcher::default(),
             hidden_sessions: HiddenSessions::default(),
-            sink: SinkWatcher::default(),
+            sink: SessionWatcher::default(),
             sink_pulse: Arc::default(),
             captures: HashMap::new(),
             display_names: HashMap::new(),
@@ -101,6 +112,8 @@ impl Supervisor {
         self.hidden_sessions.maintain(&devices);
         self.reconcile_outputs(&devices, now);
         self.reconcile_microphone(&devices, now);
+        self.notice_listeners(&devices, now);
+        self.reconcile_calls(&devices, now);
         self.reconcile_sink(&devices, now);
         self.graph.collect_finished();
         self.closing.retain(|worker| !worker.is_finished());
@@ -151,6 +164,39 @@ impl Supervisor {
             })
         });
         self.shared.status.set(DeviceRole::Microphone, slot.role_state());
+    }
+
+    /// Sem ninguém ouvindo, o microfone passa para o modelo leve.
+    fn notice_listeners(&mut self, devices: &Devices, now: Instant) {
+        if self.shared.microphone_test.is_watched()
+            || self.shared.routing.is_microphone_monitored()
+            || self.listeners.is_anyone_listening(devices, now)
+        {
+            self.heard_at = now;
+        }
+        self.shared.microphone.set_heard(now.duration_since(self.heard_at) < UNHEARD_LIMIT);
+    }
+
+    fn reconcile_calls(&mut self, devices: &Devices, now: Instant) {
+        let slot = &mut self.calls;
+        let wanted = devices.calls.as_ref();
+        // O motor toca nestes, e capturá-los de volta poria o som em círculo.
+        let taken = [&devices.sink, &devices.monitor, &devices.stream, &devices.virtual_microphone];
+        let is_taken = wanted.is_some() && taken.iter().any(|other| other.as_ref() == wanted);
+        self.closing.extend(slot.assign(wanted.filter(|_| !is_taken)));
+        slot.maintain(now, |device| {
+            let kind = SourceKind::Application(CALLS.into());
+            let feed = self.graph.add_source(&self.shared, &kind);
+            Worker::spawn("telstar-calls", move |context| {
+                capture::run_device(&device, feed, context)
+            })
+        });
+        let state = if is_taken {
+            RoleState::Failed("Este dispositivo já tem outra função no Telstar.".into())
+        } else {
+            slot.role_state()
+        };
+        self.shared.status.set(DeviceRole::Calls, state);
     }
 
     fn reconcile_sink(&mut self, devices: &Devices, now: Instant) {
@@ -260,13 +306,19 @@ impl Supervisor {
             });
             application.active |= is_active;
         }
+        let calls = self.calls.device.as_ref().map(|device| AudioApplication {
+            executable: CALLS.into(),
+            display_name: "Chamadas".into(),
+            active: self.calls_sessions.is_used_by_others(device).unwrap_or(false),
+        });
         *self.shared.applications.lock().unwrap_or_else(PoisonError::into_inner) =
-            applications.into_values().collect();
+            applications.into_values().chain(calls).collect();
     }
 
     fn shut_down(mut self) {
         let captures = self.captures.into_values().map(|(_, stream)| stream);
-        let slots = self.outputs.into_iter().chain([self.microphone]).map(|slot| slot.stream);
+        let slots =
+            self.outputs.into_iter().chain([self.microphone, self.calls]).map(|slot| slot.stream);
         self.closing.extend(slots.chain(captures).filter_map(ManagedStream::close));
         let deadline = Instant::now() + SHUTDOWN_LIMIT;
         for worker in self.closing {

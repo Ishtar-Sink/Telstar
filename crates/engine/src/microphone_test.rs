@@ -3,12 +3,15 @@
 //! O [`TestDeck`] mora na linha do microfone e segue o relógio dela. A gravação só existe na
 //! memória e some junto com ele.
 
-use std::sync::{
-    atomic::{
-        AtomicBool, AtomicU8,
-        Ordering::{Acquire, Relaxed, Release},
+use std::{
+    sync::{
+        atomic::{
+            AtomicBool, AtomicU8,
+            Ordering::{Acquire, Relaxed, Release},
+        },
+        Arc,
     },
-    Arc,
+    time::Duration,
 };
 
 use telstar_core::{MicrophoneTestAction, MicrophoneTestPhase, MicrophoneTestStatus};
@@ -17,6 +20,7 @@ use crate::{
     atomic::{AtomicF32, PeakMeter},
     frame::{milliseconds, Frame},
     microphone::{MicrophoneChain, MicrophoneSettings, TreatedBlock},
+    status::Pulse,
 };
 
 const MAX_RECORDING: usize = milliseconds(8_000);
@@ -24,6 +28,9 @@ const MAX_RECORDING: usize = milliseconds(8_000);
 const EDGE: usize = milliseconds(10);
 /// Um teste esquecido para sozinho depois deste tanto de som.
 const MAX_PLAYBACK: usize = milliseconds(120_000);
+
+/// A tela consulta várias vezes por segundo; depois deste tempo, ela fechou.
+const SCREEN_LIMIT: Duration = Duration::from_secs(2);
 
 const NO_REQUEST: u8 = 0;
 const RECORD: u8 = 1;
@@ -40,9 +47,16 @@ pub struct MicrophoneTest {
     progress: AtomicF32,
     voice: PeakMeter,
     is_open: AtomicBool,
+    /// Bate a cada consulta da tela de ajustes.
+    screen: Pulse,
 }
 
 impl MicrophoneTest {
+    /// A tela de ajustes está aberta, e mostra a voz ao vivo.
+    pub fn is_watched(&self) -> bool {
+        self.screen.is_alive(SCREEN_LIMIT)
+    }
+
     pub fn control(&self, action: MicrophoneTestAction) {
         let request = match action {
             MicrophoneTestAction::Record => {
@@ -59,6 +73,7 @@ impl MicrophoneTest {
     }
 
     pub fn status(&self) -> MicrophoneTestStatus {
+        self.screen.beat();
         MicrophoneTestStatus {
             phase: match self.phase.load(Relaxed) {
                 RECORD => MicrophoneTestPhase::Recording,

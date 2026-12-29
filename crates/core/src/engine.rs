@@ -51,10 +51,23 @@ pub struct StreamStatus {
     pub detail: Option<String>,
 }
 
+/// Situação de um filtro que o usuário instala à parte.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalFilter {
+    #[default]
+    Missing,
+    Installed,
+    /// Está instalado, mas não abriu neste computador.
+    Failed,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineStatus {
     pub streams: Vec<StreamStatus>,
+    #[serde(default)]
+    pub nvidia_filter: OptionalFilter,
 }
 
 impl EngineStatus {

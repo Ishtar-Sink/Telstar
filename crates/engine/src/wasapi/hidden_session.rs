@@ -40,8 +40,13 @@ pub struct HiddenSessions {
 impl HiddenSessions {
     /// Precisa vir antes de abrir fluxos: quem cria a sessão decide se ela aparece.
     pub fn maintain(&mut self, devices: &Devices) {
-        let wanted =
-            [&devices.sink, &devices.monitor, &devices.stream, &devices.virtual_microphone];
+        let wanted = [
+            &devices.sink,
+            &devices.monitor,
+            &devices.stream,
+            &devices.virtual_microphone,
+            &devices.calls,
+        ];
         self.owners.retain(|id, owner| wanted.contains(&&Some(id.clone())) && is_alive(owner));
         for id in wanted.into_iter().flatten() {
             if self.owners.contains_key(id) {

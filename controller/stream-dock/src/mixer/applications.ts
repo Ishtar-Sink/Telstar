@@ -1,5 +1,5 @@
 import type { MixerSnapshot } from "./mixer-client";
-import { SYSTEM_SOUNDS } from "./types";
+import { CALLS, SYSTEM_SOUNDS } from "./types";
 
 const TARGET_PREFIX = "app:";
 
@@ -35,6 +35,7 @@ export function applicationName(
 /** `Discord` para `discord.exe`. */
 export function executableName(executable: string): string {
   if (executable === SYSTEM_SOUNDS) return "Sons do sistema";
+  if (executable === CALLS) return "Chamadas";
   const name = executable.replace(/\.exe$/, "");
   return name.charAt(0).toUpperCase() + name.slice(1);
 }

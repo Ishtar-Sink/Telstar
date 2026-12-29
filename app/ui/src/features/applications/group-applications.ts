@@ -1,5 +1,6 @@
 import {
   FULL_LEVEL,
+  CALLS,
   SYSTEM_SOUNDS,
   type AudioApplication,
   type Level,
@@ -52,6 +53,7 @@ export function groupApplications(
 
 function nameFromExecutable(executable: string): string {
   if (executable === SYSTEM_SOUNDS) return 'Sons do sistema';
+  if (executable === CALLS) return 'Chamadas';
   const name = executable.replace(/\.exe$/, '');
   return name.charAt(0).toUpperCase() + name.slice(1);
 }

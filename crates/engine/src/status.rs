@@ -10,12 +10,15 @@ use std::{
 
 use telstar_core::{DeviceRole, EngineStatus, StreamHealth, StreamStatus};
 
-const ROLES: [DeviceRole; 5] = [
+use crate::noise;
+
+const ROLES: [DeviceRole; 6] = [
     DeviceRole::Sink,
     DeviceRole::Monitor,
     DeviceRole::Stream,
     DeviceRole::Microphone,
     DeviceRole::VirtualMicrophone,
+    DeviceRole::Calls,
 ];
 
 /// Sinal de vida: guarda quando o som passou pela última vez.
@@ -104,7 +107,7 @@ impl StatusBoard {
                 StreamStatus { role: *role, health, detail }
             })
             .collect();
-        EngineStatus { streams }
+        EngineStatus { streams, nvidia_filter: noise::nvidia::health() }
     }
 }
 

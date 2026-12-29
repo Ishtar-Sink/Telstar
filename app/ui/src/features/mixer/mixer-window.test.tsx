@@ -208,6 +208,24 @@ describe('configurações', () => {
     ]);
   });
 
+  it('a entrada de chamadas diz o que selecionar no programa e aparece no mixer', async () => {
+    const { commands, user } = await openMixer();
+    await openSettings(user, 'Dispositivos');
+    await user.click(screen.getByText('Configuração dos cabos'));
+    const treated = screen.getByRole('button', { name: /Microfone tratado/ });
+    await user.click(treated);
+    await user.click(screen.getByRole('option', { name: 'Nenhum' }));
+    await user.click(screen.getByRole('button', { name: /Entrada de chamadas/ }));
+    await user.click(screen.getByRole('option', { name: /CABLE-B Input/ }));
+    expect(commands).toEqual([
+      { type: 'setDevice', role: 'virtualMicrophone', device: null },
+      { type: 'setDevice', role: 'calls', device: 'cable-b-in' },
+    ]);
+    expect(await screen.findByText(/selecione “CABLE-B Input .*” como alto-falante/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Voltar ao mixer' }));
+    expect(await screen.findByText('Chamadas')).toBeVisible();
+  });
+
   it('manda cada grupo inteiro, sem uma mudança desfazer a outra', async () => {
     const { commands, user } = await openMixer();
     await openSettings(user, 'Microfone');

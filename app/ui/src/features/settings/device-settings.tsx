@@ -23,7 +23,10 @@ export function DeviceSettings({ chosen, devices, status }: DeviceSettingsProps)
   const streamOf = (role: DeviceRole) => status?.streams.find((stream) => stream.role === role);
   // Só na abertura: consertar o último cabo não pode fechar a lista na cara da pessoa.
   const [showCables, setShowCables] = useState(() =>
-    cables.some(({ role }) => streamOf(role)?.health !== 'running'),
+    cables.some(({ role, isOptional }) => {
+      const health = streamOf(role)?.health ?? 'unassigned';
+      return health === 'failed' || (health === 'unassigned' && !isOptional);
+    }),
   );
 
   async function applySuggestions() {

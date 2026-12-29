@@ -7,10 +7,11 @@ mod format;
 mod graph;
 mod hidden_session;
 mod icon;
+mod listeners;
 mod managed_stream;
 mod process;
 mod render;
-mod sink;
+mod sessions;
 mod supervisor;
 mod worker;
 

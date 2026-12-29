@@ -1,11 +1,12 @@
 import { SegmentedField, Switch } from '@ishtar-sink/vega';
 
-import type { MicrophoneProcessing, SuppressionModel } from '../../shared/contract';
+import type { MicrophoneProcessing, OptionalFilter, SuppressionModel } from '../../shared/contract';
 import { percent } from '../../shared/format';
 import { RangeSetting } from '../../shared/ui/range-setting';
 import { SettingsGroup } from '../settings/settings-group';
 import settingsStyles from '../settings/settings.module.css';
 import { MicrophoneTest } from './microphone-test';
+import { NvidiaNotice } from './nvidia-notice';
 import { useMicrophoneProcessing } from './use-microphone-processing';
 import { useMicrophoneTest } from './use-microphone-test';
 import { LEVEL_RANGE_DB, VoiceLevel } from './voice-level';
@@ -15,14 +16,22 @@ const MIN_STRENGTH = 0.1;
 const MODELS = [
   { value: 'light', label: 'Leve' },
   { value: 'advanced', label: 'Avançada' },
+  { value: 'nvidia', label: 'NVIDIA' },
 ];
 const MODEL_HELP: Record<SuppressionModel, string> = {
   light: 'Baixo uso de processador. Atraso de 10 ms na voz.',
   advanced: 'Remove mais ruído, com maior uso de processador. Atraso de 50 ms na voz.',
+  nvidia:
+    'Usa a placa de vídeo RTX. Remove mais que a Leve e menos que a Avançada. Atraso de 70 ms na voz.',
 };
 
+interface MicrophoneSettingsProps {
+  microphone: MicrophoneProcessing;
+  nvidiaFilter: OptionalFilter;
+}
+
 /** Os ajustes da voz e, embaixo, o teste deles. */
-export function MicrophoneSettings({ microphone }: { microphone: MicrophoneProcessing }) {
+export function MicrophoneSettings({ microphone, nvidiaFilter }: MicrophoneSettingsProps) {
   const { settings, update } = useMicrophoneProcessing(microphone);
   const test = useMicrophoneTest();
 
@@ -44,6 +53,7 @@ export function MicrophoneSettings({ microphone }: { microphone: MicrophoneProce
               value={settings.suppressionModel}
               onChange={(model) => update({ suppressionModel: model as SuppressionModel })}
             />
+            {settings.suppressionModel === 'nvidia' ? <NvidiaNotice filter={nvidiaFilter} /> : null}
             <RangeSetting
               label="Intensidade"
               help="Valores altos removem mais ruído, mas podem abafar ou cortar a voz."

@@ -75,6 +75,10 @@ function deviceOptions(info: DeviceRoleInfo, selected: string | null, devices: A
 function usageHint(role: DeviceRole, selected: string | null, devices: AudioDevice[]) {
   const place = CABLE_USERS[role];
   const device = devices.find((candidate) => candidate.id === selected);
+  // Aqui o programa toca no cabo, em vez de gravar dele.
+  if (role === 'calls') {
+    return device ? `No programa de chamada, selecione “${device.name}” como alto-falante.` : null;
+  }
   const output = device && cableOutputName(device.name);
   return place && output ? `${place}, selecione “${output}”.` : null;
 }

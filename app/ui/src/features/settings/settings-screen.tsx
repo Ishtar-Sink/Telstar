@@ -49,7 +49,12 @@ export function SettingsScreen({
           {
             id: 'microphone',
             label: 'Microfone',
-            panel: <MicrophoneSettings microphone={state.microphone} />,
+            panel: (
+              <MicrophoneSettings
+                microphone={state.microphone}
+                nvidiaFilter={status?.nvidiaFilter ?? 'installed'}
+              />
+            ),
           },
           {
             id: 'overlay',

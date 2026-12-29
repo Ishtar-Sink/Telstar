@@ -1,7 +1,6 @@
 import { Button, Callout } from '@ishtar-sink/vega';
-import { Check, Copy } from 'lucide-react';
-import { useState } from 'react';
 
+import { CopyAddress } from '../../shared/ui/copy-address';
 import styles from './setup-banner.module.css';
 import { PAID_CABLES, type SetupProgress } from './setup-progress';
 
@@ -24,7 +23,7 @@ export function SetupBanner({ progress, onOpenDevices }: SetupBannerProps) {
       title={needsCables ? 'Cabos virtuais não instalados' : 'Dispositivos não configurados'}
       action={
         <div className={styles.actions}>
-          {needsCables ? <CopyAddress /> : null}
+          {needsCables ? <CopyAddress address={CABLES_ADDRESS} /> : null}
           <Button variant="primary" onClick={onOpenDevices}>
             Abrir Dispositivos
           </Button>
@@ -42,25 +41,5 @@ export function SetupBanner({ progress, onOpenDevices }: SetupBannerProps) {
         )}
       </p>
     </Callout>
-  );
-}
-
-/** O app não abre o navegador: copiar o endereço evita pedir mais uma permissão. */
-function CopyAddress() {
-  const [isCopied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(`https://${CABLES_ADDRESS}`);
-      setCopied(true);
-    } catch {
-      // Sem acesso à área de transferência, o endereço continua no texto ao lado.
-    }
-  }
-
-  return (
-    <Button icon={isCopied ? <Check size={16} /> : <Copy size={16} />} onClick={() => void copy()}>
-      {isCopied ? 'Endereço copiado' : 'Copiar endereço'}
-    </Button>
   );
 }

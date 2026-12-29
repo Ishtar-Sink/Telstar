@@ -12,8 +12,8 @@ export function physicalDevices(
   { state, devices }: MixerSnapshot,
   direction: AudioDevice["direction"],
 ): AudioDevice[] {
-  const { sink, stream, virtualMicrophone } = state.devices;
-  const cables = devices.filter(({ id }) => [sink, stream, virtualMicrophone].includes(id));
+  const { sink, stream, virtualMicrophone, calls } = state.devices;
+  const cables = devices.filter(({ id }) => [sink, stream, virtualMicrophone, calls].includes(id));
   // As duas pontas de um cabo têm IDs diferentes; o que elas compartilham é o nome do adaptador.
   const adapters = cables.map(({ name }) => adapterName(name)).filter((name) => name !== undefined);
   return devices.filter(

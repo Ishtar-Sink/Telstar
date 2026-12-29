@@ -238,6 +238,14 @@ describe("tratamento do microfone", () => {
       type,
       settings: { ...microphone, suppressionModel: "advanced" },
     });
+    const onGpu = createSnapshot((state) => (state.microphone.suppressionModel = "nvidia"));
+    expect(microphoneProcessing.render(control, onGpu).title).toBe("Redução\nNVIDIA");
+    expect(microphoneProcessing.press({ control: "model-nvidia" }, mixer)).toMatchObject({
+      settings: { suppressionModel: "nvidia" },
+    });
+    expect(microphoneProcessing.press({ control: "model-nvidia" }, onGpu)).toMatchObject({
+      settings: { suppressionModel: "light" },
+    });
     const off = createSnapshot((state) => (state.microphone.noiseSuppression = false));
     expect(microphoneProcessing.render(control, off)).toMatchObject({ state: 0 });
     expect(microphoneProcessing.press(control, off)).toEqual({ type, settings: microphone });

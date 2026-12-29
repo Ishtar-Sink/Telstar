@@ -15,6 +15,7 @@ import { applyCommand } from './apply-command';
 import {
   createDemoState,
   DEMO_APPLICATIONS,
+  DEMO_CALLS,
   DEMO_DEVICES,
   DEMO_PRESETS,
   DEVICE_ROLES,
@@ -52,7 +53,8 @@ export function createDemoBackend({
   return {
     getState: async () => state,
     getDevices: async () => devices,
-    getApplications: async () => DEMO_APPLICATIONS,
+    getApplications: async () =>
+      state.devices.calls ? [...DEMO_APPLICATIONS, DEMO_CALLS] : DEMO_APPLICATIONS,
     getApplicationIcon: async (executable) => demoIcon(executable),
     getStatus: async () => demoStatus(state, scenario),
     getMeters: async () => demoMeters(state, performance.now() / 1000),
@@ -129,6 +131,7 @@ function demoStatus(state: MixerState, scenario: DemoScenario): EngineStatus {
       }
       return { role, health: 'running', detail: null };
     }),
+    nvidiaFilter: 'missing',
   };
 }
 
