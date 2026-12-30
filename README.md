@@ -14,7 +14,7 @@ Mixer de áudio para Windows 11 com canais por programa e duas mixagens independ
 | Recurso | Descrição |
 |---|---|
 | Canais | Quantidade livre. Cada programa é direcionado a um canal |
-| Mixagens | Volume, mudo e bloqueio separados para Você e Live |
+| Mixagens | Volume, mudo e bloqueio separados para Você e Live. Sem transmissão, o modo streamer desliga a segunda |
 | Volume por programa | Painel ao lado do relógio, sem abrir o mixer |
 | Equalizador | 31 faixas por canal e 50 ajustes prontos |
 | Nivelamento | Reduz a diferença entre trechos baixos e altos |

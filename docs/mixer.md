@@ -18,6 +18,23 @@ O volume final de um programa é o produto de três controles: programa × canal
 
 Um duplo clique restaura o controle: 70% para canais e Geral, 100% para programas.
 
+## Modo streamer
+
+A chave **Modo streamer**, no alto da janela, liga e desliga a mixagem Live. Vem ligada.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="imagens/mixer-simples-escuro.png">
+  <img src="imagens/mixer-simples-claro.png" alt="Tela do mixer com o modo streamer desligado e um volume por canal">
+</picture>
+
+Desligada:
+
+- cada canal fica com um volume só, o do que você ouve;
+- o volume do microfone é o da voz enviada ao Discord e aos jogos, e o retorno da sua voz não toca;
+- o cabo **Som da live** deixa de ser usado e pode ter outra função.
+
+O OBS fica sem som do Telstar enquanto o modo estiver desligado. Os volumes da Live são guardados e voltam ao religar.
+
 ## Canais
 
 A instalação inicial traz Jogo, Chat, Mídia, Auxiliar, Sistema e Microfone. O canal Sistema recebe os sons do Windows e começa mudo na Live. O retorno do microfone começa mudo em Você.

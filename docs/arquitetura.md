@@ -75,6 +75,8 @@ Uma janela que consulta o motor só se esconde por `window::hide`, que esconde t
 
 ## Volume bloqueado
 
+Com `MixerState::streamer_mode` desligado, cada canal tem só a mixagem de `ChannelKind::main_mix`: `monitor` nos programas e no geral, `stream` no microfone, que é o nível enviado ao cabo dele. Comandos em `both` agem nela, e os da outra são recusados com 422. O motor usa `active_devices`, que solta o cabo da Live. Nada é apagado, então religar devolve os níveis e o cabo.
+
 Cada mixagem de um canal ou do geral tem o próprio bloqueio, em `Level::locked`, que muda por `setVolumeLocked`. `setVolume` e `adjustVolume` pulam a mixagem bloqueada; se todas as pedidas estiverem bloqueadas, o comando é recusado com 422. O mudo e o volume dos programas continuam livres. A troca da saída ainda restaura o volume geral daquela saída.
 
 Até a 0.7.0, o bloqueio valia para o canal inteiro. Ao abrir um estado salvo assim, o serviço bloqueia as duas mixagens.

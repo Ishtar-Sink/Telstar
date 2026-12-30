@@ -11,6 +11,8 @@ import {
   type MixLevels,
   type MixerState,
 } from '../shared/contract';
+import { availableMixes } from '../features/mixer/mixes';
+import { readDeviceRoles } from '../features/settings/device-roles';
 import { applyCommand } from './apply-command';
 import {
   createDemoState,
@@ -23,7 +25,7 @@ import {
 } from './demo-data';
 import { createDemoMicrophoneTest } from './demo-microphone-test';
 
-const SCENARIOS = ['ready', 'first-run', 'unconfigured', 'failure', 'muted', 'many'] as const;
+const SCENARIOS = ['ready', 'first-run', 'unconfigured', 'failure', 'muted', 'many', 'simple'] as const;
 export type DemoScenario = (typeof SCENARIOS)[number];
 
 const LATENCY_MS = 30;
@@ -94,6 +96,8 @@ function scenarioState(scenario: DemoScenario): MixerState {
     case 'first-run':
     case 'unconfigured':
       return { ...state, devices: { ...NO_DEVICES } };
+    case 'simple':
+      return applyCommand(state, { type: 'setStreamerMode', enabled: false });
     case 'muted':
       return applyCommand(state, { type: 'setMuted', target: 'chat', mix: 'both', muted: true });
     case 'many':
@@ -123,9 +127,10 @@ function scenarioDevices(scenario: DemoScenario): AudioDevice[] {
 }
 
 function demoStatus(state: MixerState, scenario: DemoScenario): EngineStatus {
+  const { chosen } = readDeviceRoles(state);
   return {
     streams: DEVICE_ROLES.map((role) => {
-      if (!state.devices[role]) return { role, health: 'unassigned', detail: null };
+      if (!chosen[role]) return { role, health: 'unassigned', detail: null };
       if (scenario === 'failure' && role === 'monitor') {
         return { role, health: 'failed', detail: 'O dispositivo foi desconectado.' };
       }
@@ -183,8 +188,10 @@ function demoIcon(executable: string): string | null {
 
 function demoFeedback(state: MixerState, step: number): LevelFeedback {
   const channel = state.channels[step % state.channels.length]!;
-  const mixes: LevelFeedback['mixes'] = step % 3 === 2 ? ['monitor', 'stream'] : [MIXES[step % 2]!];
-  const level = channel.levels[mixes[0]!];
+  const available = availableMixes(state.streamerMode, channel.kind);
+  const changed = step % 3 === 2 ? available : [available[step % available.length]!];
+  const level = channel.levels[changed[0]!];
+  const mixes = state.streamerMode ? [...changed] : [];
   const color = state.overlay.volumeColor ?? channel.color;
   return { target: channel.id, label: channel.name, color, mixes, ...level };
 }

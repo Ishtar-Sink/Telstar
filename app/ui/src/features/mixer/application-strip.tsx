@@ -1,5 +1,5 @@
 import { useMixerActions } from '../../shared/backend-context';
-import type { Channel, MixLevels } from '../../shared/contract';
+import type { Channel, Mix, MixLevels } from '../../shared/contract';
 import { useApplicationDrop } from '../applications/application-drag';
 import { ApplicationList } from '../applications/application-list';
 import type { ChannelApplication } from '../applications/group-applications';
@@ -11,6 +11,7 @@ import { Strip } from './strip';
 interface ApplicationStripProps {
   channel: Channel;
   channels: Channel[];
+  mixes: readonly Mix[];
   master: MixLevels;
   applications: ChannelApplication[];
   isDefault: boolean;
@@ -20,6 +21,7 @@ interface ApplicationStripProps {
 export function ApplicationStrip({
   channel,
   channels,
+  mixes,
   master,
   applications,
   isDefault,
@@ -37,11 +39,13 @@ export function ApplicationStrip({
       name={channel.name}
       color={channel.color}
       levels={channel.levels}
+      mixes={mixes}
       master={master}
       menu={
         <ChannelMenu
           channel={channel}
           channels={channels}
+          mixes={mixes}
           isDefault={isDefault}
           onOpenSound={onOpenEqualizer}
         />

@@ -13,7 +13,7 @@ import {
 import { useState } from 'react';
 
 import { useMixerActions } from '../../shared/backend-context';
-import type { Channel } from '../../shared/contract';
+import type { Channel, Mix } from '../../shared/contract';
 import { AnchoredMenu } from '../../shared/ui/anchored-menu';
 import { ChannelDialog, type ChannelDraft } from './channel-dialog';
 import styles from './channel-menu.module.css';
@@ -22,16 +22,24 @@ import { neighborIndex } from './channel-order';
 interface ChannelMenuProps {
   channel: Channel;
   channels: Channel[];
+  mixes: readonly Mix[];
   isDefault: boolean;
   onOpenSound: () => void;
 }
 
 /** Tudo o que muda num canal, menos o nível do volume. */
-export function ChannelMenu({ channel, channels, isDefault, onOpenSound }: ChannelMenuProps) {
+export function ChannelMenu({
+  channel,
+  channels,
+  mixes,
+  isDefault,
+  onOpenSound,
+}: ChannelMenuProps) {
   const { execute } = useMixerActions();
   const [openDialog, setOpenDialog] = useState<'edit' | 'remove' | null>(null);
   const { id, name, color, levels } = channel;
-  const locked = levels.monitor.locked && levels.stream.locked;
+  const locked = mixes.every((mix) => levels[mix].locked);
+  const volumes = mixes.length === 1 ? 'volume' : 'os dois volumes';
   const close = () => setOpenDialog(null);
 
   const moveItem = (direction: -1 | 1): MenuItem[] => {
@@ -56,7 +64,7 @@ export function ChannelMenu({ channel, channels, isDefault, onOpenSound }: Chann
     },
     {
       id: 'lock',
-      label: locked ? 'Desbloquear os dois volumes' : 'Bloquear os dois volumes',
+      label: `${locked ? 'Desbloquear' : 'Bloquear'} ${volumes}`,
       icon: locked ? <LockOpen size={16} /> : <Lock size={16} />,
       onSelect: () =>
         void execute({ type: 'setVolumeLocked', target: id, mix: 'both', locked: !locked }),

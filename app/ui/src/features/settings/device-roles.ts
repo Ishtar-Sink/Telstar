@@ -1,4 +1,4 @@
-import type { AudioDevice, DeviceRole, Devices } from '../../shared/contract';
+import type { AudioDevice, DeviceRole, Devices, MixerState } from '../../shared/contract';
 
 export interface DeviceRoleInfo {
   role: DeviceRole;
@@ -9,6 +9,8 @@ export interface DeviceRoleInfo {
   isPhysical?: boolean;
   /** O mixer funciona por inteiro sem ele. */
   isOptional?: boolean;
+  /** Sem uso fora do modo streamer. */
+  isStreamerOnly?: boolean;
 }
 
 export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
@@ -21,7 +23,7 @@ export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
   {
     role: 'monitor',
     title: 'Caixas ou fone',
-    purpose: 'Saída física da mixagem Você.',
+    purpose: 'Saída física por onde você ouve.',
     direction: 'output',
     isPhysical: true,
   },
@@ -30,6 +32,7 @@ export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
     title: 'Som da live',
     purpose: 'Leva a mixagem Live até o OBS.',
     direction: 'output',
+    isStreamerOnly: true,
   },
   {
     role: 'microphone',
@@ -41,7 +44,7 @@ export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
   {
     role: 'virtualMicrophone',
     title: 'Microfone tratado',
-    purpose: 'Leva só a voz processada, sem o resto da mixagem Live.',
+    purpose: 'Leva só a voz processada para os outros programas.',
     direction: 'output',
     isOptional: true,
   },
@@ -55,27 +58,51 @@ export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
   },
 ];
 
-const CABLE_INPUTS: Partial<Record<DeviceRole, RegExp>> = {
-  sink: /^CABLE Input/i,
-  stream: /^(CABLE-A|Hi-?Fi Cable) Input/i,
-  virtualMicrophone: /^CABLE-B Input/i,
+/** Os papéis e as escolhas que valem no modo atual. */
+export function readDeviceRoles({ streamerMode, devices }: MixerState) {
+  return {
+    roles: DEVICE_ROLE_INFO.filter(({ isStreamerOnly }) => streamerMode || !isStreamerOnly),
+    chosen: streamerMode ? devices : { ...devices, stream: null },
+  };
+}
+
+const CABLE_A = /^CABLE-A Input/i;
+const CABLE_B = /^CABLE-B Input/i;
+const HIFI_CABLE = /^Hi-?Fi Cable Input/i;
+
+/** Cabos que servem a cada papel, do preferido ao último. */
+const CABLE_INPUTS: Partial<Record<DeviceRole, readonly RegExp[]>> = {
+  sink: [/^CABLE Input/i],
+  stream: [CABLE_A, HIFI_CABLE],
+  virtualMicrophone: [CABLE_B, HIFI_CABLE, CABLE_A],
 };
 
-export function findCable(devices: AudioDevice[], role: DeviceRole): AudioDevice | undefined {
-  const pattern = CABLE_INPUTS[role];
-  if (!pattern) return undefined;
-  return devices.find((device) => device.direction === 'output' && pattern.test(device.name));
+/** Um cabo instalado para o papel, fora os que já estão em uso. */
+export function findCable(
+  devices: AudioDevice[],
+  role: DeviceRole,
+  used: ReadonlySet<string | null> = new Set(),
+): AudioDevice | undefined {
+  const free = devices.filter(({ id, direction }) => direction === 'output' && !used.has(id));
+  for (const pattern of CABLE_INPUTS[role] ?? []) {
+    const cable = free.find(({ name }) => pattern.test(name));
+    if (cable) return cable;
+  }
+  return undefined;
 }
 
 /** Cabos instalados que ainda não foram escolhidos para nada, no papel de costume. */
 export function suggestCables(
   devices: AudioDevice[],
   chosen: Devices,
+  roles: readonly DeviceRoleInfo[],
 ): { role: DeviceRole; device: string }[] {
   const used = new Set(Object.values(chosen));
-  return DEVICE_ROLE_INFO.flatMap(({ role }) => {
-    const cable = chosen[role] ? undefined : findCable(devices, role);
-    return cable && !used.has(cable.id) ? [{ role, device: cable.id }] : [];
+  return roles.flatMap(({ role }) => {
+    const cable = chosen[role] ? undefined : findCable(devices, role, used);
+    if (!cable) return [];
+    used.add(cable.id);
+    return [{ role, device: cable.id }];
   });
 }
 

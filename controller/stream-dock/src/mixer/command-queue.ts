@@ -58,6 +58,7 @@ export class CommandQueue {
 function targetKey(command: Command): string {
   if (command.type === "setDevice") return `device:${command.role}`;
   if (command.type === "setMicrophoneProcessing") return "microphone";
+  if (command.type === "setStreamerMode") return "streamer-mode";
   if ("executable" in command) return `application:${command.executable}`;
   if ("channel" in command) return `sound:${command.channel}`;
   return `level:${"id" in command ? command.id : command.target}`;

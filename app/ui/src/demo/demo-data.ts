@@ -116,6 +116,7 @@ export function createDemoState(): MixerState {
   microphone.monitor.muted = true;
 
   return {
+    streamerMode: true,
     master: levels(0.7, 1),
     channels: [
       application('game', 'Jogo', '#10b981', levels(0.8, 0.65)),

@@ -30,6 +30,17 @@ pub enum ChannelKind {
     Microphone,
 }
 
+impl ChannelKind {
+    /// A única mixagem do canal fora do modo streamer: o que o usuário ouve ou, no microfone, o
+    /// que os outros ouvem.
+    pub fn main_mix(self) -> Mix {
+        match self {
+            Self::Application => Mix::Monitor,
+            Self::Microphone => Mix::Stream,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Channel {
@@ -200,6 +211,9 @@ impl Default for Behavior {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MixerState {
+    /// Duas mixagens, Você e Live. Desligado, cada canal fica só com a de
+    /// [`ChannelKind::main_mix`]; os valores da outra são guardados.
+    pub streamer_mode: bool,
     pub master: MixLevels,
     pub channels: Vec<Channel>,
     /// Canal dos programas sem rota própria.
@@ -248,6 +262,7 @@ impl Default for MixerState {
         // Avisos do Windows não vazam para a transmissão sem o usuário querer.
         system.levels.stream.muted = true;
         Self {
+            streamer_mode: true,
             master: MixLevels { monitor: Level::new(0.7), stream: Level::new(1.0) },
             channels: vec![
                 application("game", "Jogo", "#10b981"),
@@ -304,6 +319,15 @@ impl MixerState {
         self.devices.calls = device;
     }
 
+    /// Os dispositivos em uso: fora do modo streamer, o cabo da Live fica livre.
+    pub fn active_devices(&self) -> Devices {
+        let mut devices = self.devices.clone();
+        if !self.streamer_mode {
+            devices.stream = None;
+        }
+        devices
+    }
+
     pub fn channel(&self, id: &str) -> Option<&Channel> {
         self.channels.iter().find(|channel| channel.id == id)
     }
@@ -345,6 +369,9 @@ impl MixerState {
 
     /// Ganho final de um canal numa mixagem.
     pub fn gain(&self, channel: &Channel, mix: Mix) -> f32 {
+        if !self.streamer_mode && mix != channel.kind.main_mix() {
+            return 0.0;
+        }
         channel.levels.get(mix).gain() * self.master.get(mix).gain()
     }
 

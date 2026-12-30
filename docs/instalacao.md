@@ -7,10 +7,12 @@ O Telstar usa cabos virtuais da [VB-Audio](https://vb-audio.com/Cable/) para rec
 | Cabo | Uso no Telstar | Preço |
 |---|---|---|
 | VB-CABLE | Recebe o som dos programas. Obrigatório | Gratuito |
-| VB-CABLE A | Leva a mixagem Live ao OBS | Pago, vendido com o B |
+| VB-CABLE A | Leva a mixagem Live ao OBS, no modo streamer | Pago, vendido com o B |
 | VB-CABLE B | Leva o microfone tratado a outros programas ou recebe chamadas | Pago, vendido com o A |
 
 O Hi-Fi Cable, gratuito, pode substituir o VB-CABLE A.
+
+Quem não transmite pode desligar o **Modo streamer**. Nesse caso bastam o VB-CABLE e, para enviar o microfone tratado a outros programas, o Hi-Fi Cable. Os dois são gratuitos.
 
 ## Telstar
 
@@ -22,10 +24,11 @@ O `SHA256SUMS.txt`, na mesma página, permite conferir a integridade do arquivo.
 
 ## Primeira configuração
 
-1. Abra **Configurações › Dispositivos** e clique em **Selecionar cabos automaticamente**.
-2. Em **Caixas ou fone**, selecione a saída em que você ouve. Em **Microfone**, selecione a entrada física.
-3. Abaixe o volume da saída física.
-4. Em **Configurações › Sistema**, ative **Usar o Telstar como saída padrão**.
+1. No alto da janela, deixe **Modo streamer** ligado só se você transmite.
+2. Abra **Configurações › Dispositivos** e clique em **Selecionar cabos automaticamente**.
+3. Em **Caixas ou fone**, selecione a saída em que você ouve. Em **Microfone**, selecione a entrada física.
+4. Abaixe o volume da saída física.
+5. Em **Configurações › Sistema**, ative **Usar o Telstar como saída padrão**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="imagens/dispositivos-escuro.png">
@@ -39,7 +42,7 @@ Cada dispositivo só pode ter uma função. O estado ao lado do nome indica se e
 | Programa | Configuração |
 |---|---|
 | OBS | Captura de entrada de áudio: **CABLE-A Output** |
-| Discord e jogos | Microfone: **CABLE-B Output** |
+| Discord e jogos | Microfone: **CABLE-B Output**, ou **Hi-Fi Cable Output** se ele for o do microfone tratado |
 | Teams | Ver [Chamadas](chamadas.md) |
 
 No OBS, desative as demais fontes de áudio do computador e do microfone. A mixagem Live já contém os dois, e o som sairia duplicado.

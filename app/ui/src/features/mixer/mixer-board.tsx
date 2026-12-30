@@ -7,6 +7,7 @@ import { ApplicationStrip } from './application-strip';
 import { MasterStrip } from './master-strip';
 import { MicrophoneStrip } from './microphone-strip';
 import styles from './mixer-board.module.css';
+import { availableMixes } from './mixes';
 
 interface MixerBoardProps {
   state: MixerState;
@@ -23,17 +24,19 @@ export function MixerBoard({
   onOpenMicrophone,
 }: MixerBoardProps) {
   const groups = useMemo(() => groupApplications(applications, state), [applications, state]);
-  const { channels, defaultChannel } = state;
+  const { channels, defaultChannel, streamerMode } = state;
+  const mixes = availableMixes(streamerMode);
 
   return (
     <div className={styles.root}>
-      <MasterStrip levels={state.master} />
+      <MasterStrip levels={state.master} mixes={mixes} />
       <span className={styles.divider} aria-hidden="true" />
       {applicationChannels(channels).map((channel) => (
         <ApplicationStrip
           key={channel.id}
           channel={channel}
           channels={channels}
+          mixes={mixes}
           master={state.master}
           applications={groups.get(channel.id) ?? []}
           isDefault={channel.id === defaultChannel}
@@ -46,7 +49,8 @@ export function MixerBoard({
           key={channel.id}
           channel={channel}
           channels={channels}
-          master={state.master}
+          mixes={availableMixes(streamerMode, channel.kind)}
+          master={streamerMode ? state.master : undefined}
           processing={state.microphone}
           onOpenEqualizer={() => onOpenEqualizer(channel.id)}
           onOpenSettings={onOpenMicrophone}

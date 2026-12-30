@@ -193,7 +193,7 @@ impl Routing {
     /// Devolve `true` se a escolha de dispositivos mudou.
     pub fn apply(&self, state: &MixerState) -> bool {
         let mut table = self.table();
-        let devices_changed = table.state.devices != state.devices;
+        let devices_changed = table.state.active_devices() != state.active_devices();
         table.state = state.clone();
         table.update_all_gains();
         devices_changed
@@ -207,7 +207,7 @@ impl Routing {
     }
 
     pub fn devices(&self) -> Devices {
-        self.table().state.devices.clone()
+        self.table().state.active_devices()
     }
 
     /// O usuário escuta o próprio microfone.
@@ -242,7 +242,11 @@ impl Routing {
         for (kind, control) in &table.sources {
             let own_gain = kind.own_gain(state);
             let monitor = control.peak(Output::Monitor).take() * own_gain;
-            let stream = control.peak(Output::Stream).take() * own_gain;
+            let mut stream = control.peak(Output::Stream).take() * own_gain;
+            if !state.streamer_mode {
+                // A saída da Live está fechada. O pico é antes do volume, o mesmo em toda saída.
+                stream = monitor;
+            }
             if let SourceKind::Application(executable) = kind {
                 let peak: &mut f32 = applications.entry(executable.clone()).or_default();
                 *peak = peak.max(monitor).max(stream);
@@ -313,6 +317,31 @@ mod tests {
         set_volume(&mut state, MASTER, 0.9);
         routing.apply(&state);
         assert!(control.gain(Output::Monitor) > quiet, "voltar antes da troca não trava o volume");
+    }
+
+    #[test]
+    fn without_streamer_mode_the_live_cable_is_free_and_the_own_voice_is_not_heard() {
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        state.devices.stream = Some("cable-a".into());
+        let target = "mic".into();
+        let hear_myself = Command::SetMuted { target, mix: MixSelection::Monitor, muted: false };
+        state.apply(hear_myself).unwrap();
+        routing.apply(&state);
+        let microphone = routing.add_source(SourceKind::Microphone);
+        assert!(routing.is_microphone_monitored());
+
+        state.apply(Command::SetStreamerMode { enabled: false }).unwrap();
+        assert!(routing.apply(&state), "o cabo da Live fecha na hora");
+        assert_eq!(routing.devices().stream, None);
+        assert!(!routing.is_microphone_monitored());
+        assert_eq!(microphone.gain(Output::VirtualMicrophone), 1.0);
+        microphone.peak(Output::Monitor).record(0.5);
+        assert_eq!(routing.take_meters().channels["mic"].stream, 0.5);
+
+        state.apply(Command::SetStreamerMode { enabled: true }).unwrap();
+        assert!(routing.apply(&state));
+        assert_eq!(routing.devices().stream.as_deref(), Some("cable-a"));
     }
 
     #[test]

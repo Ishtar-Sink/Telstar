@@ -21,7 +21,7 @@ export const setVolume: ControllerAction = {
 
   render(settings: RawSettings, mixer: MixerSnapshot): KeyVisual {
     const target = resolveLevelTarget(settings, DEFAULTS, mixer);
-    if (!target) return missingTargetVisual(settings);
+    if (!target) return missingTargetVisual(settings, mixer);
     const volume = readVolume(settings);
     return { title: `${target.label}\n${volume}%`, state: isAt(target, volume) ? 1 : 0 };
   },

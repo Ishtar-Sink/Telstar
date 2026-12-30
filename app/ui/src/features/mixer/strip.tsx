@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from 'react';
 
-import { MIXES, type MixLevels } from '../../shared/contract';
+import type { Mix, MixLevels } from '../../shared/contract';
 import { ChannelIcon } from '../channels/channel-icon';
 import { MixColumn } from './mix-column';
 import { isSilent } from './mixes';
@@ -12,6 +12,7 @@ interface StripProps extends Omit<ComponentPropsWithRef<'section'>, 'color'> {
   /** Sem cor, a faixa usa a da marca. */
   color?: string;
   levels: MixLevels;
+  mixes: readonly Mix[];
   /** Níveis do geral, que pode calar o canal. */
   master?: MixLevels;
   menu?: ReactNode;
@@ -28,6 +29,7 @@ export function Strip({
   name,
   color,
   levels,
+  mixes,
   master,
   menu,
   equalizer,
@@ -51,13 +53,14 @@ export function Strip({
         {menu}
       </header>
       <div className={styles.mixes}>
-        {MIXES.map((mix) => (
+        {mixes.map((mix) => (
           <MixColumn
             key={mix}
             target={target}
             name={name}
             mix={mix}
             level={levels[mix]}
+            isSingle={mixes.length === 1}
             silenced={master !== undefined && isSilent(master[mix])}
           />
         ))}

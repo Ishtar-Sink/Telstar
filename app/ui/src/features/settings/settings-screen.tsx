@@ -44,7 +44,7 @@ export function SettingsScreen({
           {
             id: 'devices',
             label: 'Dispositivos',
-            panel: <DeviceSettings chosen={state.devices} devices={devices} status={status} />,
+            panel: <DeviceSettings state={state} devices={devices} status={status} />,
           },
           {
             id: 'microphone',

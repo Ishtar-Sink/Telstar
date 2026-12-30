@@ -9,6 +9,7 @@
 | O programa toca baixo mesmo em 100% | O volume dele no mixer do Windows se multiplica com o do Telstar. Volte-o a 100% |
 | Os sons do Windows não entram no canal Sistema | O cabo precisa ser a saída padrão. Ative **Usar o Telstar como saída padrão** |
 | O volume não muda | O controle pode estar bloqueado. Clique nele com o botão direito e selecione **Desbloquear volume** |
+| O OBS não recebe som | O **Modo streamer**, no alto da janela, precisa estar ligado |
 | A transmissão tem som duplicado | O OBS está capturando outra fonte além de **CABLE-A Output** |
 | Um dispositivo está **Com falha** | Leia o motivo em **Configurações › Dispositivos**. O Telstar tenta reconectar sozinho |
 | O filtro da NVIDIA não abre | Confira o driver e se o componente é da mesma série da placa. Ver [Microfone](microfone.md#componente-da-nvidia) |

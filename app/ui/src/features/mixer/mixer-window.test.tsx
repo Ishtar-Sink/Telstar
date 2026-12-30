@@ -113,6 +113,54 @@ describe('volume bloqueado', () => {
   });
 });
 
+describe('modo streamer', () => {
+  it('desligado, cada canal fica com um volume, e a Live volta como estava', async () => {
+    const { backend, commands, user } = await openMixer();
+    const before = volumes();
+    await user.click(screen.getByRole('switch', { name: 'Modo streamer' }));
+    const microphone = await screen.findByRole('slider', { name: 'Microfone' });
+    expect(Object.keys(volumes())).toEqual(
+      ['Geral', 'Jogo', 'Chat', 'Mídia', 'Auxiliar', 'Microfone'],
+    );
+    expect(microphone).toHaveAttribute('aria-valuenow', before['Microfone na live']);
+    await user.click(screen.getByRole('button', { name: 'Silenciar Microfone' }));
+    await user.click(screen.getByRole('button', { name: 'Opções de Chat' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Bloquear volume' }));
+    await waitFor(async () => {
+      const chat = (await backend.getState()).channels.find(({ id }) => id === 'chat')!;
+      expect([chat.levels.monitor.locked, chat.levels.stream.locked]).toEqual([true, false]);
+    });
+
+    await user.click(screen.getByRole('switch', { name: 'Modo streamer' }));
+    await screen.findByRole('slider', { name: 'Chat na live' });
+    expect(volumes()).toEqual(before);
+    expect(commands).toEqual([
+      { type: 'setStreamerMode', enabled: false },
+      { type: 'setMuted', target: 'mic', mix: 'stream', muted: true },
+      { type: 'setVolumeLocked', target: 'chat', mix: 'both', locked: true },
+      { type: 'setStreamerMode', enabled: true },
+    ]);
+  });
+
+  it('desligado, o cabo da live sai das configurações e fica livre', async () => {
+    const { user } = await openMixer('simple');
+    await openSettings(user, 'Dispositivos');
+    await user.click(screen.getByText('Configuração dos cabos'));
+    expect(screen.queryByRole('button', { name: /Som da live/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Microfone tratado/ }));
+    await user.click(screen.getByRole('option', { name: /CABLE-A Input/ }));
+    expect(await screen.findByText(/selecione “CABLE-A Output”/)).toBeVisible();
+    expect(screen.queryByText(/já usa este dispositivo/)).toBeNull();
+  });
+
+  it('desligado, a primeira abertura pede só o cabo gratuito', async () => {
+    const { user } = await openMixer('first-run');
+    expect(await screen.findByText(/desligue o Modo streamer/)).toBeVisible();
+    await user.click(screen.getByRole('switch', { name: 'Modo streamer' }));
+    expect(await screen.findByText(/Instale VB-CABLE, de/)).toBeVisible();
+  });
+});
+
 describe('programas', () => {
   it('renomeia e volta ao nome original', async () => {
     const { commands, user } = await openMixer();

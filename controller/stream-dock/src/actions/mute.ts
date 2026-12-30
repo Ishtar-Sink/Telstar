@@ -12,7 +12,7 @@ export const mute: ControllerAction = {
 
   render(settings: RawSettings, mixer: MixerSnapshot): KeyVisual {
     const target = resolveLevelTarget(settings, DEFAULTS, mixer);
-    if (!target) return missingTargetVisual(settings);
+    if (!target) return missingTargetVisual(settings, mixer);
     const muted = isMuted(target);
     const status = muteText(target);
     return {

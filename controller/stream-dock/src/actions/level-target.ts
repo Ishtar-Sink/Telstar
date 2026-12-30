@@ -7,6 +7,7 @@ import {
   type Level,
   type MixLevels,
   type MixSelection,
+  type MixerState,
 } from "../mixer/types";
 import { readMix, readText, type RawSettings } from "../settings";
 import { shortenLine } from "./wrap-title";
@@ -33,7 +34,7 @@ interface LevelDefaults {
 
 const FULL_LEVEL: Level = { volume: 1, muted: false };
 
-/** `undefined` quando o canal não existe mais ou o app ainda não controla programas. */
+/** `undefined` quando não há o que controlar; `missingTargetVisual` diz por quê. */
 export function resolveLevelTarget(
   settings: RawSettings,
   defaults: LevelDefaults,
@@ -48,7 +49,9 @@ export function resolveLevelTarget(
   if (!channel && id !== MASTER_TARGET) return undefined;
 
   const isMicrophone = channel?.kind === "microphone";
-  const mix = readMix(settings.mix, defaultMix(defaults.mix, isMicrophone));
+  const requested = readMix(settings.mix, defaultMix(defaults.mix, isMicrophone));
+  const mix = availableMix(state, requested, isMicrophone);
+  if (!mix) return undefined;
   const levels = channel?.levels ?? state.master;
   return {
     id,
@@ -79,6 +82,20 @@ function resolveApplication(
     mix: "both",
     shownMix: "both",
   };
+}
+
+/**
+ * Fora do modo streamer, cada canal tem uma mixagem só: "Ambas" vale para ela, e quem escolheu a
+ * outra fica sem o que controlar.
+ */
+export function availableMix(
+  { streamerMode }: MixerState,
+  requested: MixSelection,
+  isMicrophone: boolean,
+): MixSelection | undefined {
+  if (streamerMode !== false) return requested;
+  const only = isMicrophone ? "stream" : "monitor";
+  return requested === "both" || requested === only ? only : undefined;
 }
 
 /** Só com todas as mixagens escolhidas bloqueadas. `undefined` num app sem bloqueio por mixagem. */

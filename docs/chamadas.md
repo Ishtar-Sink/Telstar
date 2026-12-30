@@ -6,6 +6,20 @@ Use esta configuração só para programas que ficam sem som no mixer. O program
 
 ## Configurar o Teams
 
+O caminho depende do [modo streamer](mixer.md#modo-streamer).
+
+### Com o modo streamer desligado
+
+1. No Telstar, em **Configurações › Dispositivos › Configuração dos cabos**, selecione **CABLE-A Input** em **Microfone tratado** e **CABLE-B Input** em **Entrada de chamadas**.
+2. No Teams, selecione **CABLE-B Input** como alto-falante e **CABLE-A Output** como microfone.
+3. Nos programas que usavam **CABLE-B Output** como microfone, selecione **CABLE-A Output**.
+
+A chamada recebe só a sua voz.
+
+> Ao religar o modo streamer, o **CABLE-A** volta a ser pedido também pela Live. Siga então os passos abaixo.
+
+### Com o modo streamer ligado
+
 1. No Telstar, em **Configurações › Dispositivos › Configuração dos cabos**, deixe **Microfone tratado** em **Nenhum**.
 2. Em **Entrada de chamadas**, selecione **CABLE-B Input**.
 3. Nas configurações de áudio do Teams, selecione **CABLE-B Input** como alto-falante e **CABLE-A Output** como microfone.

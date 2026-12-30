@@ -8,6 +8,7 @@ const level = (volume: number, muted = false) => ({ volume, muted, locked: false
 
 export function createState(): MixerState {
   return {
+    streamerMode: true,
     master: { monitor: level(0.7), stream: level(1) },
     channels: [
       {

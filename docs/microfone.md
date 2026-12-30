@@ -1,6 +1,6 @@
 # Microfone
 
-O microfone tratado sai na mixagem Live e, se configurado, em um cabo próprio para Discord e jogos. Os ajustes ficam em **Configurações › Microfone**.
+O microfone tratado sai na mixagem Live, com o [modo streamer](mixer.md#modo-streamer) ligado, e em um cabo próprio para Discord e jogos, se configurado. Os ajustes ficam em **Configurações › Microfone**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="imagens/microfone-escuro.png">

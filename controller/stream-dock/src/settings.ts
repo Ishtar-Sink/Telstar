@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   leveling: { target: "", strength: 60 },
   "microphone-processing": { control: "suppression" },
   "channel-lock": { target: "", mix: "both" },
+  "streamer-mode": {},
 } as const;
 
 export type ActionName = keyof typeof DEFAULT_SETTINGS;

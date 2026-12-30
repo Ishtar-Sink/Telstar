@@ -1,7 +1,7 @@
 import { Switch } from '@ishtar-sink/vega';
 import { AudioLines } from 'lucide-react';
 
-import type { Channel, MicrophoneProcessing, MixLevels } from '../../shared/contract';
+import type { Channel, MicrophoneProcessing, Mix, MixLevels } from '../../shared/contract';
 import { ChannelMenu } from '../channels/channel-menu';
 import { EqualizerButton } from '../equalizer/equalizer-button';
 import { useMicrophoneProcessing } from '../microphone/use-microphone-processing';
@@ -11,7 +11,9 @@ import { Strip } from './strip';
 interface MicrophoneStripProps {
   channel: Channel;
   channels: Channel[];
-  master: MixLevels;
+  mixes: readonly Mix[];
+  /** Ausente quando o geral não age sobre o microfone. */
+  master?: MixLevels;
   processing: MicrophoneProcessing;
   onOpenEqualizer: () => void;
   onOpenSettings: () => void;
@@ -20,6 +22,7 @@ interface MicrophoneStripProps {
 export function MicrophoneStrip({
   channel,
   channels,
+  mixes,
   master,
   processing,
   onOpenEqualizer,
@@ -33,11 +36,13 @@ export function MicrophoneStrip({
       name={channel.name}
       color={channel.color}
       levels={channel.levels}
+      mixes={mixes}
       master={master}
       menu={
         <ChannelMenu
           channel={channel}
           channels={channels}
+          mixes={mixes}
           isDefault={false}
           onOpenSound={onOpenEqualizer}
         />

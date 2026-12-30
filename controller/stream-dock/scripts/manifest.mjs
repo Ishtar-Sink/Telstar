@@ -80,6 +80,13 @@ export function buildManifest(product, version) {
       controller: "Keypad",
       images: ["channel-lock", "channel-lock-active"],
     },
+    {
+      name: "streamer-mode",
+      label: "Modo streamer",
+      tooltip: "Liga e desliga a mixagem Live.",
+      controller: "Keypad",
+      images: ["streamer-mode", "streamer-mode-active"],
+    },
   ];
   return {
     Name: product.name,

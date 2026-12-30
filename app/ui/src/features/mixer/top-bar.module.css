@@ -19,3 +19,7 @@
   gap: var(--s1);
   margin-left: auto;
 }
+
+.mode {
+  margin-right: var(--s2);
+}

@@ -34,7 +34,7 @@ export function MixerWindow({ backend }: { backend: MixerBackend }) {
 
   const failures = readFailures(status);
   // Sem a lista de dispositivos, não dá para dizer que falta um cabo.
-  const setup = devices ? readSetup(devices, state.devices) : null;
+  const setup = devices ? readSetup(devices, state) : null;
   const openSettings = (next: SettingsSection) => {
     setSection(next);
     setView({ name: 'settings' });
@@ -72,6 +72,7 @@ export function MixerWindow({ backend }: { backend: MixerBackend }) {
             <div className={styles.root}>
               <TopBar
                 isRunning={isAudible(status)}
+                streamerMode={state.streamerMode}
                 onAddChannel={() => setAddingChannel(true)}
                 onOpenSettings={() => setView({ name: 'settings' })}
               />

@@ -32,6 +32,10 @@ impl MixSelection {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
+    /// Desligado, os comandos em `both` agem só na mixagem que resta, e os da outra são recusados.
+    SetStreamerMode {
+        enabled: bool,
+    },
     SetVolume {
         target: String,
         mix: MixSelection,
@@ -152,6 +156,7 @@ pub struct LevelFeedback {
     pub target: String,
     pub label: String,
     pub color: String,
+    /// Vazio fora do modo streamer: há um nível só.
     pub mixes: Vec<Mix>,
     pub volume: f32,
     pub muted: bool,
@@ -167,6 +172,8 @@ pub enum CommandError {
     ProtectedChannel(String),
     #[error("o volume de {0} está bloqueado")]
     LockedVolume(String),
+    #[error("esta mixagem só existe no modo streamer")]
+    StreamerModeOff,
     #[error("ajuste de equalizador desconhecido: {0}")]
     UnknownPreset(String),
     #[error("nome vazio")]
@@ -198,6 +205,7 @@ impl MixerState {
                     .map(Some)
             }
             Command::SetMuted { target, mix, muted } => {
+                let mix = self.available(&target, mix)?;
                 self.change_levels(&target, mix, |level| level.muted = muted).map(Some)
             }
             Command::SetApplicationVolume { executable, volume } => {
@@ -223,6 +231,7 @@ impl MixerState {
 
     fn apply_settings(&mut self, command: Command) -> Result<(), CommandError> {
         match command {
+            Command::SetStreamerMode { enabled } => self.streamer_mode = enabled,
             Command::AddChannel { name, color } => self.add_channel(&name, color)?,
             Command::UpdateChannel { id, name, color } => self.update_channel(&id, name, color)?,
             Command::MoveChannel { id, index } => {
@@ -236,6 +245,7 @@ impl MixerState {
                 self.default_channel = id;
             }
             Command::SetVolumeLocked { target, mix, locked } => {
+                let mix = self.available(&target, mix)?;
                 let levels = self.levels_mut(&target)?;
                 for &mix in mix.mixes() {
                     levels.get_mut(mix).locked = locked;
@@ -339,7 +349,7 @@ impl MixerState {
             target: target.into(),
             label,
             color,
-            mixes: mixes.to_vec(),
+            mixes: self.shown_mixes(selection),
             volume: shown.volume(),
             muted: shown.muted,
         })
@@ -363,7 +373,7 @@ impl MixerState {
         LevelFeedback {
             label: self.application_label(&executable),
             color: self.overlay.volume_color.clone().unwrap_or(color),
-            mixes: Mix::ALL.to_vec(),
+            mixes: self.shown_mixes(MixSelection::Both),
             volume: level.volume(),
             muted: level.muted,
             target: executable,
@@ -376,6 +386,7 @@ impl MixerState {
         target: &str,
         mix: MixSelection,
     ) -> Result<(MixSelection, bool), CommandError> {
+        let mix = self.available(target, mix)?;
         let is_microphone =
             self.channel(target).is_some_and(|channel| channel.kind == ChannelKind::Microphone);
         let levels = self.levels_mut(target)?;
@@ -403,8 +414,34 @@ impl MixerState {
             .ok_or_else(|| CommandError::UnknownChannel(id.into()))
     }
 
+    fn shown_mixes(&self, selection: MixSelection) -> Vec<Mix> {
+        if self.streamer_mode {
+            selection.mixes().to_vec()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Das mixagens pedidas, as que existem no modo atual.
+    fn available(&self, target: &str, mix: MixSelection) -> Result<MixSelection, CommandError> {
+        if self.streamer_mode {
+            return Ok(mix);
+        }
+        let kind = self.channel(target).map_or(ChannelKind::Application, |channel| channel.kind);
+        let only = match kind.main_mix() {
+            Mix::Monitor => MixSelection::Monitor,
+            Mix::Stream => MixSelection::Stream,
+        };
+        if mix == MixSelection::Both || mix == only {
+            Ok(only)
+        } else {
+            Err(CommandError::StreamerModeOff)
+        }
+    }
+
     /// Das mixagens pedidas, as que podem mudar de volume.
     fn unlocked(&mut self, target: &str, mix: MixSelection) -> Result<MixSelection, CommandError> {
+        let mix = self.available(target, mix)?;
         let levels = *self.levels_mut(target)?;
         let free = match mix {
             MixSelection::Both if levels.monitor.locked => MixSelection::Stream,
@@ -593,6 +630,37 @@ mod tests {
 
         assert_eq!(state.master, before.master);
         assert_eq!(state.channels[1..], before.channels[1..]);
+    }
+
+    #[test]
+    fn without_streamer_mode_each_control_has_a_single_mix() {
+        let before = MixerState::default();
+        let mut state = before.clone();
+        state.apply(Command::SetStreamerMode { enabled: false }).unwrap();
+        let feedback = state.apply(set_volume("game", MixSelection::Both, 0.2)).unwrap().unwrap();
+        state.apply(set_volume("mic", MixSelection::Both, 0.3)).unwrap();
+        state.apply(set_volume(MASTER, MixSelection::Monitor, 0.4)).unwrap();
+        let mute = |mix| Command::ToggleMuted { target: "mic".into(), mix };
+        state.apply(mute(MixSelection::Both)).unwrap();
+
+        assert!(feedback.mixes.is_empty());
+        for (target, mix) in [
+            ("game", MixSelection::Stream),
+            (MASTER, MixSelection::Stream),
+            ("mic", MixSelection::Monitor),
+        ] {
+            let refused = state.apply(set_volume(target, mix, 1.0));
+            assert_eq!(refused, Err(CommandError::StreamerModeOff), "{target}");
+        }
+
+        state.apply(Command::SetStreamerMode { enabled: true }).unwrap();
+        let levels = |state: &MixerState, id| state.channel(id).unwrap().levels;
+        let (game, microphone) = (levels(&state, "game"), levels(&state, "mic"));
+        assert_eq!((game.monitor.volume(), state.master.monitor.volume()), (0.2, 0.4));
+        assert_eq!((microphone.stream.volume(), microphone.stream.muted), (0.3, true));
+        assert_eq!(game.stream, levels(&before, "game").stream, "a Live volta como estava");
+        assert_eq!(microphone.monitor, levels(&before, "mic").monitor);
+        assert_eq!(state.master.stream, before.master.stream);
     }
 
     #[test]

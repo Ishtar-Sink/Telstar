@@ -2,15 +2,16 @@ import {
   CALLS,
   FULL_LEVEL,
   MASTER,
-  MIXES,
   type Channel,
   type Command,
   type Equalizer,
   type Level,
+  type Mix,
   type MixLevels,
   type MixSelection,
   type MixerState,
 } from '../shared/contract';
+import { availableMixes } from '../features/mixer/mixes';
 import { clamp } from '../shared/format';
 import { DEMO_PRESETS, flatEqualizer, levels } from './demo-data';
 
@@ -19,6 +20,8 @@ type CommandOf<T extends Command['type']> = Extract<Command, { type: T }>;
 /** Imita as regras de `crates/core/src/command.rs` para a demonstração e os testes. */
 export function applyCommand(state: MixerState, command: Command): MixerState {
   switch (command.type) {
+    case 'setStreamerMode':
+      return { ...state, streamerMode: command.enabled };
     case 'setVolume':
       return changeLevels(state, unlocked(state, command), (level) => ({
         ...level,
@@ -125,9 +128,10 @@ function changeLevels(
   { target, mix }: { target: string; mix: MixSelection },
   change: (level: Level) => Level,
 ): MixerState {
+  const mixes = selectMixes(state, target, mix);
   const changeMixes = (current: MixLevels): MixLevels => ({
-    monitor: mix === 'stream' ? current.monitor : change(current.monitor),
-    stream: mix === 'monitor' ? current.stream : change(current.stream),
+    monitor: mixes.includes('monitor') ? change(current.monitor) : current.monitor,
+    stream: mixes.includes('stream') ? change(current.stream) : current.stream,
   });
   if (target === MASTER) return { ...state, master: changeMixes(state.master) };
   findChannel(state, target);
@@ -139,10 +143,19 @@ function changeLevels(
   };
 }
 
+/** Das mixagens pedidas, as que existem no modo atual. */
+function selectMixes(state: MixerState, target: string, mix: MixSelection): Mix[] {
+  const kind = target === MASTER ? 'application' : findChannel(state, target).kind;
+  const mixes = availableMixes(state.streamerMode, kind).filter(
+    (each) => mix === 'both' || mix === each,
+  );
+  if (mixes.length === 0) throw new Error('esta mixagem só existe no modo streamer');
+  return mixes;
+}
+
 function toggleMuted(state: MixerState, { target, mix }: CommandOf<'toggleMuted'>): MixerState {
   const current = target === MASTER ? state.master : findChannel(state, target).levels;
-  const selected = mix === 'both' ? [current.monitor, current.stream] : [current[mix]];
-  const muted = selected.some((level) => !level.muted);
+  const muted = selectMixes(state, target, mix).some((each) => !current[each].muted);
   return changeLevels(state, { target, mix }, (level) => ({ ...level, muted }));
 }
 
@@ -153,7 +166,7 @@ function unlocked(
 ): { target: string; mix: MixSelection } {
   const channel = target === MASTER ? null : findChannel(state, target);
   const levels = channel?.levels ?? state.master;
-  const free = MIXES.filter((each) => (mix === 'both' || mix === each) && !levels[each].locked);
+  const free = selectMixes(state, target, mix).filter((each) => !levels[each].locked);
   if (free.length === 0) throw new Error(`o volume de ${channel?.name ?? 'Geral'} está bloqueado`);
   return { target, mix: free.length === 2 ? 'both' : free[0]! };
 }

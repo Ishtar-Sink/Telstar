@@ -5,7 +5,9 @@ import styles from './setup-banner.module.css';
 import { PAID_CABLES, type SetupProgress } from './setup-progress';
 
 const CABLES_ADDRESS = 'vb-audio.com/Cable';
-const PAID_CABLES_HINT = 'O A+B é pago, a partir de 5 €. Para a live, o Hi-Fi Cable gratuito também serve.';
+const PAID_CABLES_HINT =
+  'O A+B é pago, a partir de 5 €. Para a live, o Hi-Fi Cable gratuito também serve. Se você não ' +
+  'transmite, desligue o Modo streamer: esse cabo deixa de ser necessário.';
 
 interface SetupBannerProps {
   progress: SetupProgress;

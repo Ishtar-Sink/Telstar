@@ -23,8 +23,16 @@ export function VolumeOverlay({ backend }: { backend: MixerBackend }) {
     <div className={styles.card} style={style} data-fading={overlay.isFading || undefined}>
       <div className={styles.row}>
         <span className={styles.label}>{label}</span>
-        <Headphones className={styles.icon} size={ICON_SIZE} data-lit={mixes.includes('monitor')} />
-        <Radio className={styles.icon} size={ICON_SIZE} data-lit={mixes.includes('stream')} />
+        {mixes.length > 0 ? (
+          <>
+            <Headphones
+              className={styles.icon}
+              size={ICON_SIZE}
+              data-lit={mixes.includes('monitor')}
+            />
+            <Radio className={styles.icon} size={ICON_SIZE} data-lit={mixes.includes('stream')} />
+          </>
+        ) : null}
         <span className={styles.value}>{muted ? 'Mudo' : percent(volume)}</span>
       </div>
       <div className={styles.bar}>

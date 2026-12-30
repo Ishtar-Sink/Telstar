@@ -37,6 +37,14 @@ describe('VolumeOverlay', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
+  it('fora do modo streamer, não mostra mixagens', async () => {
+    const { container, show } = await renderOverlay();
+    show(FEEDBACK);
+    expect(container.querySelectorAll('svg')).toHaveLength(2);
+    show({ ...FEEDBACK, mixes: [] });
+    expect(container.querySelector('svg')).toBeNull();
+  });
+
   it('mostra, esmaece depois de 1,5 s e só então pede para esconder', async () => {
     const { container, hideVolumeOverlay, show } = await renderOverlay();
     show(FEEDBACK);

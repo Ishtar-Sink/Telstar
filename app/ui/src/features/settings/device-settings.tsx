@@ -3,23 +3,24 @@ import { Cable } from 'lucide-react';
 import { useState } from 'react';
 
 import { useMixerActions } from '../../shared/backend-context';
-import type { AudioDevice, DeviceRole, Devices, EngineStatus } from '../../shared/contract';
+import type { AudioDevice, DeviceRole, EngineStatus, MixerState } from '../../shared/contract';
 import { PRODUCT_NAME } from '../../shared/product';
-import { DEVICE_ROLE_INFO, suggestCables, type DeviceRoleInfo } from './device-roles';
+import { readDeviceRoles, suggestCables, type DeviceRoleInfo } from './device-roles';
 import { DeviceSetting } from './device-setting';
 import { SettingsGroup } from './settings-group';
 import styles from './settings.module.css';
 
 interface DeviceSettingsProps {
-  chosen: Devices;
+  state: MixerState;
   devices: AudioDevice[];
   status: EngineStatus | null;
 }
 
-export function DeviceSettings({ chosen, devices, status }: DeviceSettingsProps) {
+export function DeviceSettings({ state, devices, status }: DeviceSettingsProps) {
   const { execute } = useMixerActions();
-  const suggestions = suggestCables(devices, chosen);
-  const cables = DEVICE_ROLE_INFO.filter((info) => !info.isPhysical);
+  const { roles, chosen } = readDeviceRoles(state);
+  const suggestions = suggestCables(devices, chosen, roles);
+  const cables = roles.filter((info) => !info.isPhysical);
   const streamOf = (role: DeviceRole) => status?.streams.find((stream) => stream.role === role);
   // Só na abertura: consertar o último cabo não pode fechar a lista na cara da pessoa.
   const [showCables, setShowCables] = useState(() =>
@@ -46,7 +47,7 @@ export function DeviceSettings({ chosen, devices, status }: DeviceSettingsProps)
   return (
     <div className={styles.section}>
       <SettingsGroup title="Dispositivos físicos">
-        {DEVICE_ROLE_INFO.filter((info) => info.isPhysical).map(setting)}
+        {roles.filter((info) => info.isPhysical).map(setting)}
       </SettingsGroup>
       <SettingsGroup
         title="Cabos virtuais"

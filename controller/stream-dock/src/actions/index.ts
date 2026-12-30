@@ -8,6 +8,7 @@ import { microphoneProcessing } from "./microphone-processing";
 import { mute } from "./mute";
 import { outputDevice } from "./output-device";
 import { setVolume } from "./set-volume";
+import { streamerMode } from "./streamer-mode";
 
 const ACTIONS: ControllerAction[] = [
   knobVolume,
@@ -19,6 +20,7 @@ const ACTIONS: ControllerAction[] = [
   leveling,
   microphoneProcessing,
   channelLock,
+  streamerMode,
 ];
 
 /** Acha a ação pelo UUID completo que o host envia (`<plugin>.<ação>`). */

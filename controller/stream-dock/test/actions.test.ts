@@ -9,6 +9,7 @@ import { microphoneProcessing } from "../src/actions/microphone-processing";
 import { mute } from "../src/actions/mute";
 import { outputDevice } from "../src/actions/output-device";
 import { setVolume } from "../src/actions/set-volume";
+import { streamerMode } from "../src/actions/streamer-mode";
 import { wrapTitle } from "../src/actions/wrap-title";
 import { physicalDevices, shortDeviceName } from "../src/mixer/devices";
 import { buildOptions } from "../src/inspector-options";
@@ -223,6 +224,50 @@ describe("nivelar e bloquear o volume", () => {
       expect(leveling.render(settings, mixer).title).toBe(title);
       expect(leveling.press(settings, mixer)).toBeUndefined();
     }
+  });
+});
+
+describe("modo streamer", () => {
+  const simple = createSnapshot((state) => (state.streamerMode = false));
+
+  it("liga, desliga e pede atualização num app antigo", () => {
+    const type = "setStreamerMode";
+    expect(streamerMode.render({}, mixer)).toEqual({ title: "Streamer\nLigado", state: 1 });
+    expect(streamerMode.press({}, mixer)).toEqual({ type, enabled: false });
+    expect(streamerMode.render({}, simple)).toEqual({ title: "Streamer\nDesligado", state: 0 });
+    expect(streamerMode.press({}, simple)).toEqual({ type, enabled: true });
+    const older = createSnapshot((state) => delete state.streamerMode);
+    expect(streamerMode.render({}, older).title).toBe("Atualize\no app");
+    expect(streamerMode.press({}, older)).toBeUndefined();
+  });
+
+  it("desligado, Ambas controla o volume que resta", () => {
+    const type = "toggleMuted";
+    expect(mute.press({ target: "game" }, simple)).toEqual({ type, target: "game", mix: "monitor" });
+    const microphone = { target: "mic", mix: "both" };
+    expect(mute.press(microphone, simple)).toEqual({ type, target: "mic", mix: "stream" });
+    const locked = createSnapshot((state) => {
+      state.streamerMode = false;
+      state.channels[1]!.levels.stream.locked = true;
+    });
+    expect(channelLock.render(microphone, locked).state).toBe(1);
+  });
+
+  it("desligado, a tecla de uma mixagem escondida avisa e não manda comando", () => {
+    const hidden = [
+      { target: "game", mix: "stream" },
+      { target: "master", mix: "stream" },
+      { target: "mic", mix: "monitor" },
+    ];
+    for (const settings of hidden) {
+      for (const action of [mute, setVolume, knobVolume]) {
+        expect(action.render(settings, simple).title).toBe("Só no modo\nstreamer");
+        expect(action.press?.(settings, simple)).toBeUndefined();
+      }
+      expect(knobVolume.rotate!(settings, simple, 1)).toBeUndefined();
+    }
+    expect(channelLock.render(hidden[0]!, simple).title).toBe("Só no modo\nstreamer");
+    expect(channelLock.press(hidden[0]!, simple)).toBeUndefined();
   });
 });
 

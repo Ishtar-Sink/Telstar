@@ -24,12 +24,14 @@ Para remover, feche o Stream Dock e apague a pasta `dev.ishtarsink.telstar.sdPlu
 | Trocar o equalizador | Tecla | Aplica um ajuste a um canal ou alterna entre os marcados |
 | Nivelar volume | Tecla | Liga e desliga o nivelamento de um canal na força escolhida |
 | Tratamento do microfone | Tecla | Controla a redução de ruído, o tipo dela ou o silêncio entre falas |
+| Modo streamer | Tecla | Liga e desliga a mixagem Live |
 
 ## Comportamento
 
 - **Programas:** a lista traz os programas abertos e os que já têm canal, nome ou volume próprio. O volume vale para Você e Live.
 - **Microfone:** a mixagem sugerida é **Live**, que atende a transmissão, o Discord e os jogos. **Ambas** também silencia o retorno da sua voz e, ao reativar, deixa o retorno mudo.
 - **Volume bloqueado:** girar não tem efeito e **Definir volume** mostra um alerta. Em **Ambas**, só a mixagem livre muda.
+- **Modo streamer desligado:** as teclas em **Ambas** controlam o volume que resta. As que controlam só a Live mostram "Só no modo streamer" e não têm efeito.
 - **App fechado:** as teclas mostram "App fechado" e voltam ao normal quando o Telstar abre.
 
 ## Problemas

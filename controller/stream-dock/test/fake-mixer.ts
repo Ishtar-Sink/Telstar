@@ -129,6 +129,10 @@ function apply(state: MixerState, command: Command): void {
     state.microphone = command.settings;
     return;
   }
+  if (command.type === "setStreamerMode") {
+    state.streamerMode = command.enabled;
+    return;
+  }
   if (command.type === "setLeveling") {
     state.channels.find(({ id }) => id === command.channel)!.leveling = command.strength;
     return;

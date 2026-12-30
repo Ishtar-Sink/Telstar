@@ -12,7 +12,7 @@ export const knobVolume: ControllerAction = {
 
   render(settings: RawSettings, mixer: MixerSnapshot): KeyVisual {
     const target = resolveLevelTarget(settings, DEFAULTS, mixer);
-    if (!target) return missingTargetVisual(settings);
+    if (!target) return missingTargetVisual(settings, mixer);
     const status = muteText(target) ?? `${volumePercent(target)}%`;
     return { title: `${target.label}\n${status}`, state: isMuted(target) ? 1 : 0 };
   },

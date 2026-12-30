@@ -129,6 +129,8 @@ export interface Behavior {
 }
 
 export interface MixerState {
+  /** Desligado, cada canal tem um volume só; os da outra mixagem ficam guardados. */
+  streamerMode: boolean;
   master: MixLevels;
   channels: Channel[];
   defaultChannel: string;
@@ -187,12 +189,14 @@ export interface LevelFeedback {
   target: string;
   label: string;
   color: string;
+  /** Vazio fora do modo streamer: há um nível só. */
   mixes: Mix[];
   volume: number;
   muted: boolean;
 }
 
 export type Command =
+  | { type: 'setStreamerMode'; enabled: boolean }
   | { type: 'setVolume'; target: string; mix: MixSelection; volume: number }
   | { type: 'adjustVolume'; target: string; mix: MixSelection; delta: number }
   | { type: 'setMuted'; target: string; mix: MixSelection; muted: boolean }

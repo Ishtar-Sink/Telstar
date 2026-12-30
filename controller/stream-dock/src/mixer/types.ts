@@ -46,6 +46,8 @@ export interface MicrophoneProcessing {
 }
 
 export interface MixerState {
+  /** Ausente num app anterior à 0.9.0, que sempre tem as duas mixagens. */
+  streamerMode?: boolean;
   master: MixLevels;
   channels: Channel[];
   /** Os ajustes salvos pelo usuário. */
@@ -104,6 +106,7 @@ export type Command =
   | LevelCommand
   | ApplicationCommand
   | EqualizerCommand
+  | { type: "setStreamerMode"; enabled: boolean }
   | { type: "setLeveling"; channel: string; strength: number }
   | { type: "setMicrophoneProcessing"; settings: MicrophoneProcessing }
   | { type: "setDevice"; role: SwitchableRole; device: string };

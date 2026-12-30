@@ -1,5 +1,5 @@
-import type { AudioDevice, DeviceRole, Devices, EngineStatus } from '../../shared/contract';
-import { DEVICE_ROLE_INFO, findCable } from '../settings/device-roles';
+import type { AudioDevice, DeviceRole, EngineStatus, MixerState } from '../../shared/contract';
+import { DEVICE_ROLE_INFO, findCable, readDeviceRoles } from '../settings/device-roles';
 
 export interface SetupProgress {
   /** Pacotes de cabos que não estão instalados e ainda fazem falta. */
@@ -12,16 +12,17 @@ export interface SetupProgress {
 /** Vendido na loja da VB-Audio; o VB-CABLE simples é gratuito. */
 export const PAID_CABLES = 'VB-CABLE A+B';
 
-/** Sem estes três, não há mixagem para você nem para a live. */
+/** Sem estes, não há mixagem para você nem, no modo streamer, para a live. */
 const ESSENTIAL_ROLES: readonly DeviceRole[] = ['sink', 'monitor', 'stream'];
 
-export function readSetup(devices: AudioDevice[], chosen: Devices): SetupProgress {
+export function readSetup(devices: AudioDevice[], state: MixerState): SetupProgress {
+  const { roles, chosen } = readDeviceRoles(state);
   const needsCable = (role: DeviceRole) => !chosen[role] && !findCable(devices, role);
   const missingCables: string[] = [];
   if (needsCable('sink')) missingCables.push('VB-CABLE');
-  if (needsCable('stream')) missingCables.push(PAID_CABLES);
+  if (state.streamerMode && needsCable('stream')) missingCables.push(PAID_CABLES);
 
-  const missingRoles = DEVICE_ROLE_INFO.filter(
+  const missingRoles = roles.filter(
     ({ role }) => ESSENTIAL_ROLES.includes(role) && !chosen[role],
   ).map(({ title }) => title);
 
