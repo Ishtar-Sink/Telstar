@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use telstar_core::{
-    AudioApplication, AudioDevice, AudioEngine, DeviceDirection, DeviceRole, EngineError,
+    AudioApplication, AudioDevice, AudioEngine, DeviceDirection, DeviceRole, Devices, EngineError,
     EngineStatus, Meters, MicrophoneTestAction, MicrophoneTestStatus, MixerState, MuteCue,
     StreamHealth, StreamStatus,
 };
@@ -16,6 +16,7 @@ pub struct FakeEngine {
     pub cues: Mutex<Vec<(MuteCue, f32)>>,
     pub running: Mutex<Vec<DeviceRole>>,
     pub devices_fail: Mutex<bool>,
+    pub own_devices: Devices,
 }
 
 impl AudioEngine for FakeEngine {
@@ -30,6 +31,10 @@ impl AudioEngine for FakeEngine {
             headphones: false,
             channels: 2,
         }])
+    }
+
+    fn own_devices(&self) -> Devices {
+        self.own_devices.clone()
     }
 
     fn sync(&self, state: &MixerState) {
@@ -95,6 +100,6 @@ impl Fixture {
     }
 }
 
-fn store_in(folder: &TempDir) -> StateStore {
+pub fn store_in(folder: &TempDir) -> StateStore {
     StateStore::new(folder.path().join("state.json"))
 }

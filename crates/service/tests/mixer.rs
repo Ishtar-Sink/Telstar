@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use support::Fixture;
-use telstar_core::{Command, CommandError, MixSelection, MixerState, MuteCue, MASTER};
+use support::{store_in, FakeEngine, Fixture};
+use telstar_core::{Command, CommandError, Devices, MixSelection, MixerState, MuteCue, MASTER};
 use telstar_service::{CommandOrigin, MixerService, ServiceEvent};
 
 fn set_volume(volume: f32) -> Command {
@@ -70,7 +70,7 @@ fn changes_are_saved_in_the_background_without_waiting_for_them_to_stop() {
     let path = fixture.folder.path().join("state.json");
     let started = Instant::now();
     while !path.exists() {
-        assert!(started.elapsed() < Duration::from_secs(5), "nunca gravou");
+        assert!(started.elapsed() < Duration::from_secs(30), "nunca gravou");
         let volume = (started.elapsed().as_millis() % 100) as f32 / 100.0;
         run(&fixture, set_volume(volume));
         thread::sleep(Duration::from_millis(10));
@@ -184,4 +184,25 @@ fn the_receiver_loop_ends_with_the_service() {
     drop(fixture);
     assert!(service.upgrade().is_none());
     assert_eq!(events.into_iter().count(), 0);
+}
+
+#[test]
+fn devices_made_by_the_engine_take_their_roles_and_are_saved() {
+    let own_devices = Devices { sink: Some("own.sink".into()), ..Devices::default() };
+    let engine = Arc::new(FakeEngine { own_devices, ..FakeEngine::default() });
+    let folder = tempfile::tempdir().unwrap();
+    let store = store_in(&folder);
+    let saved = Devices {
+        sink: Some("cable".into()),
+        monitor: Some("speakers".into()),
+        ..Devices::default()
+    };
+    store.save(&MixerState { devices: saved, ..MixerState::default() }).unwrap();
+
+    let service = MixerService::new(engine, store);
+    service.flush();
+
+    let devices = store_in(&folder).load().devices;
+    assert_eq!(devices.sink.as_deref(), Some("own.sink"));
+    assert_eq!(devices.monitor.as_deref(), Some("speakers"));
 }

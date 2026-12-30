@@ -4,6 +4,9 @@ use tauri::{
 };
 use telstar_core::{MixerState, OverlayPosition};
 
+#[cfg(target_os = "linux")]
+use crate::layer_shell::{self, Margins};
+
 const VOLUME: &str = "overlay-volume";
 const MICROPHONE: &str = "overlay-microphone";
 const VOLUME_SIZE: LogicalSize<f64> = LogicalSize::new(260.0, 64.0);
@@ -45,7 +48,7 @@ fn is_microphone_shown(state: &MixerState) -> bool {
 }
 
 fn create_window(app: &App, label: &str, size: LogicalSize<f64>) -> tauri::Result<()> {
-    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
         .title("Telstar")
         .inner_size(size.width, size.height)
         .transparent(true)
@@ -56,9 +59,28 @@ fn create_window(app: &App, label: &str, size: LogicalSize<f64>) -> tauri::Resul
         .skip_taskbar(true)
         .focusable(false)
         .focused(false)
-        .visible(false)
-        .build()?;
+        .visible(false);
+    #[cfg(target_os = "linux")]
+    let builder = builder.resizable(layer_shell::is_supported());
+    let window = builder.build()?;
+    #[cfg(target_os = "linux")]
+    layer_shell::attach(&window, layer_shell::Keyboard::Never)?;
+    ignore_pointer(&window)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn ignore_pointer(window: &WebviewWindow) -> tauri::Result<()> {
     window.set_ignore_cursor_events(true)
+}
+
+/// Pelo GTK, que guarda a região até a janela aparecer. A `tao` exige uma superfície já criada, e
+/// a de uma janela presa à borda só nasce na primeira exibição.
+#[cfg(target_os = "linux")]
+fn ignore_pointer(window: &WebviewWindow) -> tauri::Result<()> {
+    use gtk::{cairo::Region, prelude::WidgetExt};
+
+    window.gtk_window()?.input_shape_combine_region(Some(&Region::create()));
+    Ok(())
 }
 
 fn show(
@@ -90,6 +112,10 @@ fn place(
     position: OverlayPosition,
     offset: f64,
 ) -> tauri::Result<()> {
+    #[cfg(target_os = "linux")]
+    if layer_shell::is_supported() {
+        return layer_shell::place(window, margins(position, offset));
+    }
     let Some(monitor) = window.primary_monitor()? else { return Ok(()) };
     let scale = monitor.scale_factor();
     let area = monitor.work_area();
@@ -97,6 +123,20 @@ fn place(
     let area = area.size.to_logical::<f64>(scale);
     let corner = corner(position, area, size, offset);
     window.set_position(LogicalPosition::new(origin.x + corner.x, origin.y + corner.y))
+}
+
+/// A mesma posição de [`corner`], em distância das bordas. Sem as laterais, fica no centro.
+#[cfg(target_os = "linux")]
+fn margins(position: OverlayPosition, offset: f64) -> Margins {
+    use OverlayPosition::*;
+    let side = MARGIN as i32;
+    let edge = side + offset as i32;
+    Margins {
+        top: matches!(position, TopLeft | TopCenter | TopRight).then_some(edge),
+        bottom: matches!(position, BottomLeft | BottomCenter | BottomRight).then_some(edge),
+        left: matches!(position, TopLeft | BottomLeft).then_some(side),
+        right: matches!(position, TopRight | BottomRight).then_some(side),
+    }
 }
 
 /// Canto superior esquerdo da janela dentro da área útil; `offset` afasta da borda horizontal.

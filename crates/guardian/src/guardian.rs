@@ -23,7 +23,7 @@ pub struct Guardian<E, R, P, S> {
     /// Última vez em que a saída padrão foi conferida.
     reconciled: Option<Duration>,
     finishing: Option<Finishing>,
-    /// O Windows está encerrando a sessão.
+    /// O sistema está encerrando a sessão.
     suspended: bool,
 }
 
@@ -74,7 +74,7 @@ where
         (is_done || now >= deadline).then_some(ending)
     }
 
-    /// Devolve o som já, porque o Windows vai desligar.
+    /// Devolve o som já, porque o sistema vai desligar.
     pub fn suspend(&mut self, now: Duration) {
         self.suspended = true;
         report(self.move_sound(now, Destination::Speakers));

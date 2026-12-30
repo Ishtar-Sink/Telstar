@@ -1,5 +1,7 @@
 # Solução de problemas
 
+Os caminhos e cabos citados são os do Windows. Para o Linux, ver o [guia do Linux](linux.md).
+
 ## Falhas comuns
 
 | Sintoma | O que verificar |

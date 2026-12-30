@@ -1,5 +1,4 @@
 use ::wasapi::{AudioClient, Direction, Handle, SampleType, StreamMode, WasapiError, WaveFormat};
-use bytemuck::Pod;
 use windows_core::GUID;
 
 use crate::frame::SAMPLE_RATE;
@@ -15,12 +14,4 @@ pub fn initialize<const CHANNELS: usize>(
     let mode = StreamMode::EventsShared { autoconvert: true, buffer_duration_hns: 0 };
     client.initialize_client(&format, direction, mode, session)?;
     client.set_get_eventhandle()
-}
-
-pub fn as_bytes<F: Pod>(frames: &[F]) -> &[u8] {
-    bytemuck::cast_slice(frames)
-}
-
-pub fn as_bytes_mut<F: Pod>(frames: &mut [F]) -> &mut [u8] {
-    bytemuck::cast_slice_mut(frames)
 }

@@ -4,7 +4,7 @@ use std::{
     collections::{BTreeMap, HashMap},
     sync::{
         mpsc::{Receiver, RecvTimeoutError},
-        Arc, PoisonError,
+        Arc,
     },
     time::{Duration, Instant},
 };
@@ -14,19 +14,19 @@ use telstar_core::{AudioApplication, DeviceId, DeviceRole, Devices, CALLS};
 use super::{
     capture, devices,
     error::StreamError,
-    graph::Graph,
     hidden_session::{HiddenSessions, HIDDEN_SESSION},
     listeners::Listeners,
-    managed_stream::ManagedStream,
     process::{display_name, ProcessSnapshot},
     render,
     sessions::SessionWatcher,
     worker::{enter_com, Worker},
-    Shared,
 };
 use crate::{
     capture_plan::{plan_captures, CapturePlan, ProcessInfo, ProcessKey, ProcessTable},
+    graph::Graph,
+    managed_stream::{AudioStream, DeviceSlot, ManagedStream},
     routing::{Output, SourceKind},
+    shared::Shared,
     status::{Pulse, RoleState},
     system_sounds,
 };
@@ -44,26 +44,21 @@ struct Program {
     is_active: bool,
 }
 
-/// Fluxo de um papel, preso ao dispositivo escolhido.
-#[derive(Default)]
-struct DeviceSlot {
-    device: Option<DeviceId>,
-    stream: ManagedStream,
-}
+type Slot = DeviceSlot<DeviceId, Worker>;
 
 pub struct Supervisor {
     shared: Arc<Shared>,
     graph: Graph,
-    outputs: [DeviceSlot; 3],
-    microphone: DeviceSlot,
+    outputs: [Slot; 3],
+    microphone: Slot,
     listeners: Listeners,
     heard_at: Instant,
-    calls: DeviceSlot,
+    calls: Slot,
     calls_sessions: SessionWatcher,
     hidden_sessions: HiddenSessions,
     sink: SessionWatcher,
     sink_pulse: Arc<Pulse>,
-    captures: HashMap<ProcessKey, (ProcessInfo, ManagedStream)>,
+    captures: HashMap<ProcessKey, (ProcessInfo, ManagedStream<Worker>)>,
     display_names: HashMap<ProcessKey, String>,
     /// Fluxos dispensados que ainda estão fechando.
     closing: Vec<Worker>,
@@ -75,10 +70,10 @@ impl Supervisor {
             shared,
             graph,
             outputs: Default::default(),
-            microphone: DeviceSlot::default(),
+            microphone: Slot::default(),
             listeners: Listeners::default(),
             heard_at: Instant::now(),
-            calls: DeviceSlot::default(),
+            calls: Slot::default(),
             calls_sessions: SessionWatcher::default(),
             hidden_sessions: HiddenSessions::default(),
             sink: SessionWatcher::default(),
@@ -139,15 +134,7 @@ impl Supervisor {
                     })
                 })
             });
-            let state = if is_loop {
-                RoleState::Failed(
-                    "Este é o mesmo dispositivo da entrada dos programas, e o som ficaria em \
-                     círculo. Escolha outro."
-                        .into(),
-                )
-            } else {
-                slot.role_state()
-            };
+            let state = if is_loop { StreamError::loops_back().into() } else { slot.role_state() };
             self.shared.status.set(role, state);
         }
     }
@@ -192,11 +179,7 @@ impl Supervisor {
                 capture::run_device(&device, feed, context)
             })
         });
-        let state = if is_taken {
-            RoleState::Failed("Este dispositivo já tem outra função no Telstar.".into())
-        } else {
-            slot.role_state()
-        };
+        let state = if is_taken { StreamError::already_taken().into() } else { slot.role_state() };
         self.shared.status.set(DeviceRole::Calls, state);
     }
 
@@ -312,8 +295,7 @@ impl Supervisor {
             display_name: "Chamadas".into(),
             active: self.calls_sessions.is_used_by_others(device).unwrap_or(false),
         });
-        *self.shared.applications.lock().unwrap_or_else(PoisonError::into_inner) =
-            applications.into_values().chain(calls).collect();
+        self.shared.publish_applications(applications.into_values().chain(calls).collect());
     }
 
     fn shut_down(mut self) {
@@ -324,30 +306,6 @@ impl Supervisor {
         let deadline = Instant::now() + SHUTDOWN_LIMIT;
         for worker in self.closing {
             worker.join_until(deadline);
-        }
-    }
-}
-
-impl DeviceSlot {
-    /// Troca o dispositivo. Devolve o fluxo anterior, já mandado parar.
-    fn assign(&mut self, device: Option<&DeviceId>) -> Option<Worker> {
-        if self.device.as_ref() == device {
-            return None;
-        }
-        self.device = device.cloned();
-        std::mem::take(&mut self.stream).close()
-    }
-
-    fn maintain(&mut self, now: Instant, open: impl FnOnce(DeviceId) -> Worker) {
-        if let Some(device) = &self.device {
-            self.stream.maintain(now, || open(device.clone()));
-        }
-    }
-
-    fn role_state(&self) -> RoleState {
-        match self.device {
-            Some(_) => self.stream.role_state(),
-            None => RoleState::Unassigned,
         }
     }
 }

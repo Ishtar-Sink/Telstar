@@ -40,8 +40,17 @@ struct Live {
 
 impl MixerService {
     pub fn new(engine: Arc<dyn AudioEngine>, store: StateStore) -> Arc<Self> {
-        let state = Arc::new(store.load());
+        let saved = store.load();
+        let mut state = saved.clone();
+        state.devices.adopt(engine.own_devices());
+        let saver = Saver::new(store);
+        let is_new = state != saved;
+        let state = Arc::new(state);
         engine.sync(&state);
+        if is_new {
+            // O vigia lê a entrada dos programas no arquivo.
+            saver.schedule(state.clone());
+        }
         Arc::new(Self {
             engine,
             live: Mutex::new(Live {
@@ -49,7 +58,7 @@ impl MixerService {
                 subscribers: Vec::new(),
                 states: broadcast::channel(STATE_BACKLOG).0,
             }),
-            saver: Saver::new(store),
+            saver,
         })
     }
 

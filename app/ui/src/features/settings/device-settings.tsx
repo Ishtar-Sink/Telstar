@@ -1,13 +1,22 @@
 import { Button, Disclosure, Switch } from '@ishtar-sink/vega';
 import { Cable } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
 import { useMixerActions } from '../../shared/backend-context';
-import type { AudioDevice, DeviceRole, EngineStatus, MixerState } from '../../shared/contract';
+import type {
+  AudioDevice,
+  DeviceRole,
+  Devices,
+  EngineStatus,
+  MixerState,
+  StreamStatus,
+} from '../../shared/contract';
+import { IS_LINUX } from '../../shared/platform';
 import { PRODUCT_NAME } from '../../shared/product';
 import { usesHeadphones } from '../surround/surround-output';
 import { readDeviceRoles, suggestCables, type DeviceRoleInfo } from './device-roles';
 import { DeviceSetting } from './device-setting';
+import { OwnDevices } from './own-devices';
 import { SettingsGroup } from './settings-group';
 import styles from './settings.module.css';
 
@@ -18,22 +27,8 @@ interface DeviceSettingsProps {
 }
 
 export function DeviceSettings({ state, devices, status }: DeviceSettingsProps) {
-  const { execute } = useMixerActions();
   const { roles, chosen } = readDeviceRoles(state);
-  const suggestions = suggestCables(devices, chosen, roles);
-  const cables = roles.filter((info) => !info.isPhysical);
   const streamOf = (role: DeviceRole) => status?.streams.find((stream) => stream.role === role);
-  // Só na abertura: consertar o último cabo não pode fechar a lista na cara da pessoa.
-  const [showCables, setShowCables] = useState(() =>
-    cables.some(({ role, isOptional }) => {
-      const health = streamOf(role)?.health ?? 'unassigned';
-      return health === 'failed' || (health === 'unassigned' && !isOptional);
-    }),
-  );
-
-  async function applySuggestions() {
-    for (const { role, device } of suggestions) await execute({ type: 'setDevice', role, device });
-  }
 
   const setting = (info: DeviceRoleInfo) => (
     <DeviceSetting
@@ -53,24 +48,63 @@ export function DeviceSettings({ state, devices, status }: DeviceSettingsProps) 
           .map((info) => (
             <Fragment key={info.role}>
               {setting(info)}
-              {info.role === 'monitor' ? <HeadphonesSetting state={state} devices={devices} /> : null}
+              {info.role === 'monitor' && !IS_LINUX ? <HeadphonesSetting state={state} devices={devices} /> : null}
             </Fragment>
           ))}
       </SettingsGroup>
-      <SettingsGroup
-        title="Cabos virtuais"
-        help={`Transportam o áudio entre o ${PRODUCT_NAME} e os outros programas.`}
-      >
-        {suggestions.length > 0 ? (
-          <Button block icon={<Cable size={16} />} onClick={() => void applySuggestions()}>
-            Selecionar cabos automaticamente
-          </Button>
-        ) : null}
-        <Disclosure title="Configuração dos cabos" open={showCables} onOpenChange={setShowCables}>
-          <div className={styles.cables}>{cables.map(setting)}</div>
-        </Disclosure>
-      </SettingsGroup>
+      {IS_LINUX ? (
+        <OwnDevices roles={roles} statusOf={streamOf} />
+      ) : (
+        <CableSettings
+          roles={roles}
+          chosen={chosen}
+          devices={devices}
+          statusOf={streamOf}
+          setting={setting}
+        />
+      )}
     </div>
+  );
+}
+
+interface CableSettingsProps {
+  roles: readonly DeviceRoleInfo[];
+  chosen: Devices;
+  devices: AudioDevice[];
+  statusOf: (role: DeviceRole) => StreamStatus | undefined;
+  setting: (info: DeviceRoleInfo) => ReactNode;
+}
+
+function CableSettings({ roles, chosen, devices, statusOf, setting }: CableSettingsProps) {
+  const { execute } = useMixerActions();
+  const suggestions = suggestCables(devices, chosen, roles);
+  const cables = roles.filter((info) => !info.isPhysical);
+  // Só na abertura: consertar o último cabo não pode fechar a lista na cara da pessoa.
+  const [showCables, setShowCables] = useState(() =>
+    cables.some(({ role, isOptional }) => {
+      const health = statusOf(role)?.health ?? 'unassigned';
+      return health === 'failed' || (health === 'unassigned' && !isOptional);
+    }),
+  );
+
+  async function applySuggestions() {
+    for (const { role, device } of suggestions) await execute({ type: 'setDevice', role, device });
+  }
+
+  return (
+    <SettingsGroup
+      title="Cabos virtuais"
+      help={`Transportam o áudio entre o ${PRODUCT_NAME} e os outros programas.`}
+    >
+      {suggestions.length > 0 ? (
+        <Button block icon={<Cable size={16} />} onClick={() => void applySuggestions()}>
+          Selecionar cabos automaticamente
+        </Button>
+      ) : null}
+      <Disclosure title="Configuração dos cabos" open={showCables} onOpenChange={setShowCables}>
+        <div className={styles.cables}>{cables.map(setting)}</div>
+      </Disclosure>
+    </SettingsGroup>
   );
 }
 

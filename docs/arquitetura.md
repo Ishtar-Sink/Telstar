@@ -1,6 +1,6 @@
 # Arquitetura do Telstar
 
-Mixer de som para Windows com duas mixagens independentes: a que você ouve (`monitor`) e a da transmissão (`stream`).
+Mixer de som para Windows e Linux com duas mixagens independentes: a que você ouve (`monitor`) e a da transmissão (`stream`).
 
 ## Caminho do som
 
@@ -18,13 +18,27 @@ Um controle nunca move outro. Os volumes só se multiplicam: `ganho = programa³
 | Parte | Papel |
 |---|---|
 | `crates/core` | Regras puras: estado, comandos e a porta `AudioEngine`. Sem E/S |
-| `crates/engine` | Implementa `AudioEngine` com WASAPI. O grafo e os filtros são testáveis no Linux |
+| `crates/engine` | Implementa `AudioEngine` com WASAPI e com PipeWire. O grafo e os filtros são os mesmos nos dois |
 | `crates/service` | `MixerService` (estado, gravação, eventos) e a API HTTP local |
 | `crates/guardian` | O vigia: abre o app, confere a saúde e troca a saída padrão com segurança |
 | `app/src-tauri` | Casca de desktop: janela, bandeja, painel de volumes, janelas de sobreposição e comandos para a interface |
 | `app/ui` | Interface em React com a Vega: a tela do mixer, o painel e a sobreposição |
 
 As dependências apontam para `core`. Toda mudança de estado é um `Command`, venha da interface, da API ou do controlador.
+
+## No Linux
+
+O caminho do som é o mesmo. Mudam as pontas, em `crates/engine/src/pipewire`:
+
+- O motor cria os dispositivos virtuais: `telstar.sink`, `telstar.live`, `telstar.microphone` e, se escolhido, `telstar.calls`. `AudioEngine::own_devices` diz a função de cada um, e o serviço os coloca nela ao abrir.
+- Cada programa é capturado no nó dele. `telstar.sink` só dá a ele um lugar para tocar.
+- `telstar.sink` continua a existir se o motor cair (`object.linger`). Sem isso, o PipeWire passaria os programas às caixas antes de o vigia baixar o volume. O vigia o remove ao sair.
+- Os outros três somem com o motor.
+- Todo o som é estéreo. O PipeWire espalha programas em estéreo pelos canais extras, e o surround precisaria distinguir os dois casos.
+
+O vigia usa `pactl` para a saída padrão e os volumes, uma trava em `XDG_RUNTIME_DIR` para haver um só e o `SIGTERM` como fim de sessão (`crates/guardian/src/linux`).
+
+No Wayland, um programa não posiciona as próprias janelas. O painel e os avisos usam o protocolo *layer shell* (`app/src-tauri/src/layer_shell.rs`), quando o compositor o tem.
 
 ## API local
 
@@ -149,7 +163,7 @@ Só a saída que o usuário ouve aparece. Os cabos e a captura dos programas ent
 
 ## O vigia
 
-É o programa que o atalho e o início automático abrem. `telstar-guardian.exe` fica ao lado de `telstar.exe`.
+É o programa que o atalho e o início automático abrem. `telstar-guardian` fica ao lado de `telstar`. O laço é o mesmo nos dois sistemas (`crates/guardian/src/runtime.rs`).
 
 - Na partida, se a saída padrão for o cabo sem o motor no ar, devolve o som às caixas.
 - Abre o app e só passa a saída padrão para o cabo quando `/v1/health` responde `audible: true`.
@@ -158,6 +172,9 @@ Só a saída que o usuário ouve aparece. Os cabos e a captura dos programas ent
 - Reabre o app depois de uma queda, com espera crescente. Saída normal (código 0) encerra o vigia.
 - Um volume diferente do que o vigia deixou só conta como escolha do usuário depois de 3 s estável. Um aparelho que reconecta informa valores passageiros.
 - Só mexe na saída padrão com `behavior.manageDefaultDevice` ligado e `sink` e `monitor` escolhidos.
-- Ao ligar a troca, assume a partir de qualquer saída, inclusive a de outro mixer. Depois disso, uma saída escolhida no Windows é respeitada, até a troca ser desligada e ligada de novo.
+- Ao ligar a troca, assume a partir de qualquer saída, inclusive a de outro mixer. Depois disso, uma saída escolhida no sistema é respeitada, até a troca ser desligada e ligada de novo.
 
-O estado fica em `%APPDATA%\dev.ishtarsink.telstar\state.json` e o registro em `%LOCALAPPDATA%\dev.ishtarsink.telstar\logs`.
+| Sistema | Estado | Registro |
+|---|---|---|
+| Windows | `%APPDATA%\dev.ishtarsink.telstar\state.json` | `%LOCALAPPDATA%\dev.ishtarsink.telstar\logs` |
+| Linux | `~/.config/dev.ishtarsink.telstar/state.json` | `~/.local/share/dev.ishtarsink.telstar/logs` |

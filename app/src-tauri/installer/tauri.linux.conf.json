@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": null
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb"
+    ],
+    "publisher": "Ishtar Sink",
+    "copyright": "AGPL-3.0-only",
+    "homepage": "https://github.com/Ishtar-Sink/Telstar",
+    "category": "Music",
+    "shortDescription": "Mixer de som para Linux",
+    "externalBin": [
+      "installer/bin/telstar-guardian"
+    ],
+    "longDescription": "Um volume para cada tipo de programa, com uma mixagem para você e outra para a transmissão.",
+    "linux": {
+      "deb": {
+        "depends": [
+          "libpipewire-0.3-0t64 | libpipewire-0.3-0",
+          "libgtk-layer-shell0",
+          "pipewire-bin",
+          "pipewire-pulse",
+          "wireplumber",
+          "pulseaudio-utils",
+          "libnotify-bin"
+        ],
+        "section": "sound",
+        "desktopTemplate": "installer/telstar.desktop"
+      }
+    }
+  }
+}

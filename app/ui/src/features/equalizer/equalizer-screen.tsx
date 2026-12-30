@@ -8,6 +8,7 @@ import { useOptimisticValue } from '../../shared/hooks/use-optimistic-value';
 import { Screen } from '../../shared/ui/screen';
 import { LevelingSetting } from '../leveling/leveling-setting';
 import type { SurroundBlocker } from '../surround/surround-output';
+import { IS_LINUX } from '../../shared/platform';
 import { SurroundSetting } from '../surround/surround-setting';
 import { BandEditor } from './band-editor';
 import styles from './equalizer.module.css';
@@ -117,7 +118,7 @@ function ChannelEqualizer({
         <section className={styles.panel} aria-label="Nivelamento">
           <LevelingSetting channel={channel} />
         </section>
-        {channel.kind === 'application' ? (
+        {channel.kind === 'application' && !IS_LINUX ? (
           <section className={styles.panel} aria-label="Surround">
             <SurroundSetting channel={channel} blocker={surroundBlocker} />
           </section>

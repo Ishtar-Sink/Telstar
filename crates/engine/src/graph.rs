@@ -8,12 +8,12 @@ use std::{
     time::Instant,
 };
 
-use super::Shared;
 use crate::{
     frame::Frame,
     link::{link, LinkStats, LinkWriter},
     mixer::{MixerInput, MixerPort, OutputMixer},
     routing::{Output, Routing, SourceControl, SourceKind},
+    shared::Shared,
 };
 
 /// O lado de escrita de uma fonte. Ao ser solto, a fonte some das mesas e dos medidores.
@@ -58,6 +58,18 @@ pub struct OutputLane {
     port: MixerPort,
 }
 
+impl OutputLane {
+    /// `is_idle` diz que nenhum fluxo toca esta mesa; tocando, a própria linha de áudio separa as
+    /// fontes encerradas.
+    pub fn collect_finished(&mut self, is_idle: bool) {
+        // No Windows, quem toca mantém a mesa travada, e isso também conta como tocando.
+        if let Some(mut mixer) = is_idle.then(|| self.mixer.try_lock().ok()).flatten() {
+            mixer.drain_idle();
+        }
+        self.port.discard_finished();
+    }
+}
+
 pub struct Graph {
     pub lanes: [OutputLane; 3],
 }
@@ -99,13 +111,7 @@ impl Graph {
 
     /// Libera a memória das fontes encerradas, inclusive nas mesas sem dispositivo.
     pub fn collect_finished(&mut self) {
-        for lane in &mut self.lanes {
-            // Travada significa tocando: aí a própria linha de áudio separa as encerradas.
-            if let Ok(mut mixer) = lane.mixer.try_lock() {
-                mixer.drain_idle();
-            }
-            lane.port.discard_finished();
-        }
+        self.lanes.iter_mut().for_each(|lane| lane.collect_finished(true));
     }
 }
 
@@ -124,7 +130,7 @@ pub struct LinkDiagnostics {
     pub output: Output,
     pub underruns: u32,
     pub skips: u32,
-    /// Trechos que o Windows perdeu antes de entregar à captura.
+    /// Trechos que o sistema perdeu antes de entregar à captura.
     pub capture_gaps: u32,
     pub latency_ms: f32,
 }

@@ -9,15 +9,15 @@ use windows_core::GUID;
 use super::{
     devices,
     error::StreamError,
-    format::{as_bytes_mut, initialize},
-    graph::SourceFeed,
+    format::initialize,
     hidden_session::HIDDEN_SESSION,
     worker::{WorkerContext, POLL_MS},
 };
 use crate::{
     capture_plan::ProcessId,
     dsp::surround::{SurroundFrame, SurroundRenderer},
-    frame::{milliseconds, sanitize, Frame, SILENCE},
+    frame::{as_bytes_mut, milliseconds, sanitize, Frame, SILENCE},
+    graph::SourceFeed,
     microphone::{MicrophoneChain, MicrophoneSettings},
     microphone_test::{MicrophoneTest, TestDeck},
 };

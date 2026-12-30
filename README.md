@@ -1,6 +1,6 @@
 # Telstar
 
-Mixer de áudio para Windows 11 com canais por programa e duas mixagens independentes: a que você ouve (**Você**) e a que vai para a transmissão (**Live**).
+Mixer de áudio para Windows 11 e Linux com canais por programa e duas mixagens independentes: a que você ouve (**Você**) e a que vai para a transmissão (**Live**).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/mixer-escuro.png">
@@ -18,14 +18,16 @@ Mixer de áudio para Windows 11 com canais por programa e duas mixagens independ
 | Volume por programa | Painel ao lado do relógio, sem abrir o mixer |
 | Equalizador | 31 faixas por canal e 50 ajustes prontos |
 | Nivelamento | Reduz a diferença entre trechos baixos e altos |
-| Surround em fones | Reproduz a direção dos sons de jogos e filmes em 5.1 ou 7.1 |
+| Surround em fones | Reproduz a direção dos sons de jogos e filmes em 5.1 ou 7.1. Só no Windows |
 | Microfone | Redução de ruído, silêncio entre falas e teste com gravação |
-| Stream Dock | Plugin para Ajazz AKP03E e MiraBox |
+| Stream Dock | Plugin para Ajazz AKP03E e MiraBox. Só no Windows |
 | Recuperação | Se o app falhar, o som volta à saída física com o volume limitado |
 
 O Telstar não exige conta e não coleta dados. A API local só aceita conexões do próprio computador.
 
 ## Instalar
+
+### Windows
 
 Requisitos: Windows 11 e o [VB-CABLE](https://vb-audio.com/Cable/), gratuito. A live e o microfone tratado exigem cabos adicionais.
 
@@ -36,6 +38,17 @@ Requisitos: Windows 11 e o [VB-CABLE](https://vb-audio.com/Cable/), gratuito. A 
 
 O procedimento completo, com OBS e Discord, está no [guia de instalação](docs/instalacao.md).
 
+### Linux
+
+Requisitos: Pop!_OS 24.04 ou Ubuntu 24.04. Os dispositivos virtuais são criados pelo Telstar.
+
+1. Baixe o `Telstar-<versão>-linux-amd64.deb` da página de [versões](https://github.com/Ishtar-Sink/Telstar/releases).
+2. Instale com `sudo apt install ./Telstar-*-linux-amd64.deb`.
+3. Em **Configurações › Dispositivos**, selecione a saída e o microfone.
+4. Em **Configurações › Sistema**, ative **Usar o Telstar como saída padrão**.
+
+As diferenças em relação ao Windows estão no [guia do Linux](docs/linux.md).
+
 ## Documentação
 
 ### Uso
@@ -43,6 +56,7 @@ O procedimento completo, com OBS e Discord, está no [guia de instalação](docs
 | Guia | Conteúdo |
 |---|---|
 | [Instalação](docs/instalacao.md) | Cabos virtuais, primeira configuração, OBS, atualização e remoção |
+| [Linux](docs/linux.md) | Instalação, dispositivos virtuais, OBS e diferenças em relação ao Windows |
 | [Mixer](docs/mixer.md) | Canais, mixagens, programas, bloqueio, painel e avisos na tela |
 | [Equalizador e nivelamento](docs/equalizador.md) | Faixas, ajustes prontos e nivelamento de volume |
 | [Surround em fones](docs/surround.md) | Formato do cabo, ajustes do jogo e limites |

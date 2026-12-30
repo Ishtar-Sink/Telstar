@@ -1,4 +1,6 @@
-# Instalação
+# Instalação no Windows
+
+Para o Linux, ver o [guia do Linux](linux.md).
 
 ## Cabos virtuais
 

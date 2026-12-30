@@ -11,7 +11,7 @@ import styles from './settings.module.css';
 import { useSettingsGroup } from './use-settings-group';
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
-  { value: 'system', label: 'Do Windows' },
+  { value: 'system', label: 'Do sistema' },
   { value: 'light', label: 'Claro' },
   { value: 'dark', label: 'Escuro' },
 ];
@@ -24,15 +24,15 @@ export function SystemSettings({ behavior, theme }: { behavior: Behavior; theme:
 
   return (
     <div className={styles.section}>
-      <SettingsGroup title="Windows">
+      <SettingsGroup title="Sistema">
         <Switch
-          label="Iniciar com o Windows"
+          label="Iniciar com o sistema"
           checked={settings.startWithWindows}
           onCheckedChange={(startWithWindows) => update({ startWithWindows })}
         />
         <Switch
           label={`Usar o ${PRODUCT_NAME} como saída padrão`}
-          help={`Direciona o áudio do Windows para o mixer. Se o app for encerrado ou falhar, a saída física é restaurada.`}
+          help="Direciona o áudio do sistema para o mixer. Se o app for encerrado ou falhar, a saída física é restaurada."
           checked={settings.manageDefaultDevice}
           onCheckedChange={(manageDefaultDevice) => update({ manageDefaultDevice })}
         />

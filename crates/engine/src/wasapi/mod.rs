@@ -4,11 +4,9 @@ mod capture;
 mod devices;
 mod error;
 mod format;
-mod graph;
 mod hidden_session;
 mod icon;
 mod listeners;
-mod managed_stream;
 mod process;
 mod render;
 mod sessions;
@@ -18,34 +16,21 @@ mod worker;
 use std::{
     sync::{
         mpsc::{self, Sender},
-        Arc, Mutex, PoisonError,
+        Arc,
     },
     thread::JoinHandle,
 };
 
 use telstar_core::{
-    AudioApplication, AudioDevice, AudioEngine, DeviceRole, EngineError, EngineStatus, Meters,
-    MicrophoneProcessing, MicrophoneTestAction, MicrophoneTestStatus, MixerState, MuteCue,
-    StreamHealth,
+    AudioApplication, AudioDevice, AudioEngine, EngineError, EngineStatus, Meters,
+    MicrophoneTestAction, MicrophoneTestStatus, MixerState, MuteCue,
 };
 
-pub use self::graph::{Diagnostics, LinkDiagnostics};
-use self::{graph::Graph, supervisor::Supervisor};
+use self::supervisor::Supervisor;
 use crate::{
-    dsp::cue::CueTrigger, microphone::MicrophoneSettings, microphone_test::MicrophoneTest,
-    routing::Routing, status::StatusBoard,
+    graph::{Diagnostics, Graph},
+    shared::Shared,
 };
-
-/// O que a porta pública e o supervisor dividem.
-struct Shared {
-    routing: Arc<Routing>,
-    status: StatusBoard,
-    applications: Mutex<Vec<AudioApplication>>,
-    microphone: Arc<MicrophoneSettings>,
-    microphone_test: Arc<MicrophoneTest>,
-    cue: Arc<CueTrigger>,
-    diagnosis: graph::Diagnosis,
-}
 
 pub struct WasapiEngine {
     shared: Arc<Shared>,
@@ -56,15 +41,7 @@ pub struct WasapiEngine {
 
 impl WasapiEngine {
     pub fn start() -> Result<Self, EngineError> {
-        let shared = Arc::new(Shared {
-            routing: Arc::default(),
-            status: StatusBoard::default(),
-            applications: Mutex::default(),
-            microphone: Arc::new(MicrophoneSettings::new(&MicrophoneProcessing::default())),
-            microphone_test: Arc::default(),
-            cue: Arc::default(),
-            diagnosis: graph::Diagnosis::default(),
-        });
+        let shared = Arc::new(Shared::default());
         let (wake, wakes) = mpsc::channel();
         let supervised = shared.clone();
         let supervisor = std::thread::Builder::new()
@@ -89,8 +66,7 @@ impl AudioEngine for WasapiEngine {
     }
 
     fn sync(&self, state: &MixerState) {
-        self.shared.microphone.update(&state.microphone);
-        if self.shared.routing.apply(state) {
+        if self.shared.sync(state) {
             if let Some(wake) = &self.wake {
                 let _ = wake.send(());
             }
@@ -98,11 +74,11 @@ impl AudioEngine for WasapiEngine {
     }
 
     fn status(&self) -> EngineStatus {
-        self.shared.status.report()
+        self.shared.status()
     }
 
     fn applications(&self) -> Vec<AudioApplication> {
-        self.shared.applications.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.shared.applications()
     }
 
     fn application_icon(&self, executable: &str) -> Option<Vec<u8>> {
@@ -110,27 +86,19 @@ impl AudioEngine for WasapiEngine {
     }
 
     fn meters(&self) -> Meters {
-        self.shared.routing.take_meters()
+        self.shared.meters()
     }
 
     fn play_cue(&self, cue: MuteCue, volume: f32) {
-        self.shared.cue.play(cue, volume);
+        self.shared.play_cue(cue, volume);
     }
 
     fn microphone_test(&self) -> MicrophoneTestStatus {
-        self.shared.microphone_test.status()
+        self.shared.microphone_test()
     }
 
     fn control_microphone_test(&self, action: MicrophoneTestAction) -> Result<(), EngineError> {
-        let is_running = self.status().streams.iter().any(|stream| {
-            stream.role == DeviceRole::Microphone && stream.health == StreamHealth::Running
-        });
-        // Parar vale sempre: fechar a tela não pode dar erro.
-        if !is_running && action != MicrophoneTestAction::Stop {
-            return Err(EngineError("O microfone selecionado não está ativo.".into()));
-        }
-        self.shared.microphone_test.control(action);
-        Ok(())
+        self.shared.control_microphone_test(action)
     }
 }
 

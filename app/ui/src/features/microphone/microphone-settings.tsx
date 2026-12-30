@@ -2,6 +2,7 @@ import { SegmentedField, Switch } from '@ishtar-sink/vega';
 
 import type { MicrophoneProcessing, OptionalFilter, SuppressionModel } from '../../shared/contract';
 import { percent } from '../../shared/format';
+import { IS_LINUX } from '../../shared/platform';
 import { RangeSetting } from '../../shared/ui/range-setting';
 import { SettingsGroup } from '../settings/settings-group';
 import settingsStyles from '../settings/settings.module.css';
@@ -16,7 +17,7 @@ const MIN_STRENGTH = 0.1;
 const MODELS = [
   { value: 'light', label: 'Leve' },
   { value: 'advanced', label: 'Avançada' },
-  { value: 'nvidia', label: 'NVIDIA' },
+  ...(IS_LINUX ? [] : [{ value: 'nvidia', label: 'NVIDIA' }]),
 ];
 const MODEL_HELP: Record<SuppressionModel, string> = {
   light: 'Baixo uso de processador. Atraso de 10 ms na voz.',

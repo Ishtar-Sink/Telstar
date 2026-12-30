@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+Comment={{comment}}
+Comment[pt_BR]={{comment}}
+Exec={{exec}}
+Icon={{icon}}
+Categories=AudioVideo;Audio;Mixer;
+Keywords=som;volume;mixer;audio;microfone;
+StartupWMClass=telstar
+Terminal=false

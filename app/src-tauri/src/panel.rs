@@ -10,6 +10,8 @@ use tauri::{
     WebviewWindow, WebviewWindowBuilder,
 };
 
+#[cfg(target_os = "linux")]
+use crate::layer_shell::{self, Margins};
 use crate::window;
 
 pub const LABEL: &str = "panel";
@@ -45,15 +47,19 @@ pub fn create_window(app: &App) -> tauri::Result<()> {
         hidden_at: None,
         opens_on_release: false,
     })));
-    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
+    let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
         .title("Volumes do Telstar")
         .inner_size(WIDTH, INITIAL_HEIGHT)
         .decorations(false)
         .resizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .visible(false)
-        .build()?;
+        .visible(false);
+    #[cfg(target_os = "linux")]
+    let builder = builder.resizable(layer_shell::is_supported());
+    let window = builder.build()?;
+    #[cfg(target_os = "linux")]
+    layer_shell::attach(&window, layer_shell::Keyboard::OnDemand)?;
     window::hide(&window)
 }
 
@@ -74,9 +80,24 @@ pub fn release(app: &AppHandle, position: PhysicalPosition<f64>) {
         state.anchor = position;
         std::mem::take(&mut state.opens_on_release)
     };
-    if !opens {
-        return;
+    if opens {
+        open(app);
     }
+}
+
+/// Para quem abre pelo menu: não há clique no ícone que diga onde ele está.
+#[cfg(target_os = "linux")]
+pub fn toggle(app: &AppHandle) {
+    if find(app).is_some_and(|window| window.is_visible().unwrap_or(false)) {
+        return hide(app);
+    }
+    if let Ok(cursor) = app.cursor_position() {
+        app.state::<Panel>().state().anchor = cursor;
+    }
+    open(app);
+}
+
+fn open(app: &AppHandle) {
     let Some(window) = find(app) else { return };
     let shown =
         place(app, &window).and_then(|()| window::show(&window)).and_then(|()| window.set_focus());
@@ -117,6 +138,13 @@ fn place(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
         let state = panel.state();
         (state.anchor, state.height)
     };
+    #[cfg(target_os = "linux")]
+    if layer_shell::is_supported() {
+        // O compositor não diz onde está o ícone; nos painéis comuns, é no alto à direita.
+        let margin = Some(MARGIN as i32);
+        layer_shell::place(window, Margins { top: margin, right: margin, ..Margins::default() })?;
+        return layer_shell::resize(window, tauri::LogicalSize::new(WIDTH, height));
+    }
     let monitor = match app.monitor_from_point(anchor.x, anchor.y)? {
         Some(monitor) => monitor,
         None => match app.primary_monitor()? {

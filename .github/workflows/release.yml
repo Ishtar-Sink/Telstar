@@ -29,8 +29,16 @@ jobs:
         with:
           name: instalador
           path: instalador
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: instalador
       - name: Conferir se a tag é a versão do app
-        run: test -f "instalador/Telstar-${VERSION#v}-instalador.exe"
+        run: |
+          test -f "instalador/Telstar-${VERSION#v}-instalador.exe"
+          test -f "instalador/Telstar-${VERSION#v}-linux-amd64.deb"
+      # Refeito aqui, porque cada pacote sai de uma máquina.
+      - run: cd instalador && sha256sum Telstar-* > SHA256SUMS.txt
       # Antes da 1.0, toda versão sai marcada como teste.
       - run: |
           prerelease=$([[ "$VERSION" == v0.* ]] && echo --prerelease || true)

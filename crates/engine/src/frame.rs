@@ -21,6 +21,15 @@ pub fn sanitize(sample: f32) -> f32 {
     }
 }
 
+/// Os quadros como o sistema de som os entrega: amostras de 32 bits intercaladas.
+pub fn as_bytes<F: bytemuck::Pod>(frames: &[F]) -> &[u8] {
+    bytemuck::cast_slice(frames)
+}
+
+pub fn as_bytes_mut<F: bytemuck::Pod>(frames: &mut [F]) -> &mut [u8] {
+    bytemuck::cast_slice_mut(frames)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

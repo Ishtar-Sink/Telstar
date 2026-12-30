@@ -17,7 +17,7 @@ export const DEVICE_ROLE_INFO: readonly DeviceRoleInfo[] = [
   {
     role: 'sink',
     title: 'Som dos programas',
-    purpose: 'Saída padrão do Windows, de onde o mixer capta cada programa.',
+    purpose: 'Saída padrão do sistema, de onde o mixer capta cada programa.',
     direction: 'output',
   },
   {

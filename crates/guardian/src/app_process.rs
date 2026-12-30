@@ -1,11 +1,12 @@
+use std::env::consts::EXE_SUFFIX;
 use std::io;
 use std::path::PathBuf;
 use std::process::{Child, Command};
 
-use super::HIDDEN_ARGUMENT;
 use crate::ports::{AppProcess, AppStatus, PortError, PortResult};
 
-const APP_EXECUTABLE: &str = "telstar.exe";
+pub const HIDDEN_ARGUMENT: &str = "--hidden";
+const APP_EXECUTABLE: &str = "telstar";
 /// Sem ela, o app aberto passaria a vez a um vigia e sairia, num ciclo sem fim.
 const GUARDED_VARIABLE: &str = "TELSTAR_GUARDED";
 
@@ -16,7 +17,8 @@ pub struct TelstarProcess {
 
 impl TelstarProcess {
     pub fn beside_guardian() -> PortResult<Self> {
-        let executable = std::env::current_exe()?.with_file_name(APP_EXECUTABLE);
+        let executable =
+            std::env::current_exe()?.with_file_name(format!("{APP_EXECUTABLE}{EXE_SUFFIX}"));
         Ok(Self { executable, child: None })
     }
 

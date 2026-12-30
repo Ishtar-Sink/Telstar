@@ -1,0 +1,33 @@
+# Regra de confiança da condução autônoma (SPEC-082).
+#
+# O aval é dado por tarefa, spec ou projeto, com `vostok conduct grant <ID>`, e vale só para o
+# ID dado: nunca é reaproveitado em outro escopo. O aval guarda a impressão (SHA-256) deste
+# arquivo; mudar o arquivo depois do aval faz o `vostok conduct status <ID>` sair com código 1
+# até o usuário dar um novo aval.
+
+# Checagens que toda decisão tomada sob o aval precisa passar, citadas no registro de decisões.
+checks:
+  C1: "A decisão vem de uma mensagem do usuário, da spec, de uma regra ou da memória."
+  C2: "Não conflita com nenhuma regra do harness ou do projeto."
+  C3: "É reversível sem perda."
+  C4: "Tem uma checagem objetiva que a comprova."
+  C5: "Não tem efeito externo além do autorizado."
+  C6: "A validação do harness passa e o revisor não deixou achado aberto."
+
+# Quem confere as evidências sob o aval: usuario (padrão) ou coordenador. Com coordenador, a
+# máquina registra o que o oráculo aprova e o resto espera o usuário; na tarefa sem oracle: 1,
+# quem confere é o coordenador.
+evidence_review: usuario
+
+# Máximo de decisões por aval: inteiro maior ou igual a 0; 0 = sem limite (padrão).
+# O limite conta só as decisões do aval atual; ao atingi-lo, o agente para e pergunta.
+max_decisions: 0
+
+# Efeitos externos que o agente pode causar sob o aval: true autoriza, false (padrão) exige
+# pedir ao usuário.
+external_effects:
+  push: false
+  tag: false
+  release: false
+  issue_comment: false
+  issue_close: false

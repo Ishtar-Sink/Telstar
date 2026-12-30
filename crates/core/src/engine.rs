@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::{
-    ChannelId, DeviceId, DeviceRole, MicrophoneTestAction, MicrophoneTestStatus, MixerState,
+    ChannelId, DeviceId, DeviceRole, Devices, MicrophoneTestAction, MicrophoneTestStatus,
+    MixerState,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,6 +118,12 @@ pub struct EngineError(pub String);
 /// Porta do motor de áudio. O serviço depende dela, nunca do WASAPI.
 pub trait AudioEngine: Send + Sync {
     fn devices(&self) -> Result<Vec<AudioDevice>, EngineError>;
+
+    /// Os dispositivos virtuais que o próprio motor cria, cada um na função para a qual existe.
+    /// Vazio onde eles vêm de cabos instalados pelo usuário.
+    fn own_devices(&self) -> Devices {
+        Devices::default()
+    }
 
     /// Leva o motor ao estado pedido. Retorna logo: abrir e fechar fluxos acontece em segundo plano.
     fn sync(&self, state: &MixerState);

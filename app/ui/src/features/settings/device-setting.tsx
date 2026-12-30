@@ -1,23 +1,17 @@
-import { Badge, SelectField, type BadgeTone } from '@ishtar-sink/vega';
+import { SelectField } from '@ishtar-sink/vega';
 
 import { useMixerActions } from '../../shared/backend-context';
 import type {
   AudioDevice,
   DeviceRole,
   Devices,
-  StreamHealth,
   StreamStatus,
 } from '../../shared/contract';
 import { cableOutputName, conflictingRole, type DeviceRoleInfo } from './device-roles';
+import { HealthBadge } from './health-badge';
 import styles from './settings.module.css';
 
 const NONE = '';
-
-const HEALTH: Record<StreamHealth, { label: string; tone: BadgeTone }> = {
-  unassigned: { label: 'Não configurado', tone: 'neutral' },
-  running: { label: 'Ativo', tone: 'success' },
-  failed: { label: 'Com falha', tone: 'danger' },
-};
 
 /** Onde o outro lado do cabo é escolhido. */
 const CABLE_USERS: Partial<Record<DeviceRole, string>> = {
@@ -37,7 +31,6 @@ export function DeviceSetting({ info, chosen, devices, status }: DeviceSettingPr
   const { role } = info;
   const selected = chosen[role];
   const conflict = conflictingRole(chosen, role);
-  const health = HEALTH[status?.health ?? 'unassigned'];
 
   return (
     <div className={styles.device}>
@@ -55,9 +48,7 @@ export function DeviceSetting({ info, chosen, devices, status }: DeviceSettingPr
           void execute({ type: 'setDevice', role, device: device === NONE ? null : device })
         }
       />
-      <Badge className={styles.health} tone={health.tone}>
-        {health.label}
-      </Badge>
+      <HealthBadge status={status} />
     </div>
   );
 }

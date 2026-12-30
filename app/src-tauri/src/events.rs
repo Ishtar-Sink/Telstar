@@ -9,12 +9,12 @@ use crate::{autostart, overlay};
 const STATE: &str = "mixer://state";
 const LEVEL_FEEDBACK: &str = "mixer://level-feedback";
 
-/// Leva os eventos do serviço para as janelas, a sobreposição e o início com o Windows.
+/// Leva os eventos do serviço para as janelas, a sobreposição e o início com o sistema.
 pub fn forward(app: AppHandle, service: Arc<MixerService>) {
     let events = service.subscribe();
     let state = service.state();
     let mut starts_with_windows = state.behavior.start_with_windows;
-    autostart::apply(starts_with_windows);
+    autostart::apply(&app, starts_with_windows);
     overlay::update_microphone(&app, &state);
 
     thread::spawn(move || {
@@ -23,7 +23,7 @@ pub fn forward(app: AppHandle, service: Arc<MixerService>) {
                 ServiceEvent::StateChanged(state) => {
                     if state.behavior.start_with_windows != starts_with_windows {
                         starts_with_windows = state.behavior.start_with_windows;
-                        autostart::apply(starts_with_windows);
+                        autostart::apply(&app, starts_with_windows);
                     }
                     overlay::update_microphone(&app, &state);
                     app.emit(STATE, &*state)

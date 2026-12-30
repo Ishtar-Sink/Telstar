@@ -20,7 +20,7 @@ use windows_sys::{
 };
 
 use super::error::StreamError;
-use crate::status::Pulse;
+use crate::{managed_stream::AudioStream, status::Pulse};
 
 /// Tempo máximo sem conferir o pedido de parada.
 pub const POLL_MS: u32 = 100;
@@ -63,22 +63,6 @@ impl Worker {
         Self { context, thread }
     }
 
-    pub fn is_finished(&self) -> bool {
-        self.thread.as_ref().is_none_or(JoinHandle::is_finished)
-    }
-
-    pub fn pulse(&self) -> Arc<Pulse> {
-        self.context.pulse.clone()
-    }
-
-    pub fn failure(&self) -> Option<StreamError> {
-        self.context.failure.lock().unwrap_or_else(PoisonError::into_inner).clone()
-    }
-
-    pub fn request_stop(&self) {
-        self.context.stop.store(true, Relaxed);
-    }
-
     /// Espera até `deadline`. Uma chamada do Windows que nunca volta não pode prender o app.
     pub fn join_until(mut self, deadline: Instant) {
         self.request_stop();
@@ -90,6 +74,24 @@ impl Worker {
                 let _ = thread.join();
             }
         }
+    }
+}
+
+impl AudioStream for Worker {
+    fn is_finished(&self) -> bool {
+        self.thread.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
+    fn pulse(&self) -> Arc<Pulse> {
+        self.context.pulse.clone()
+    }
+
+    fn failure(&self) -> Option<StreamError> {
+        self.context.failure.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn request_stop(&self) {
+        self.context.stop.store(true, Relaxed);
     }
 }
 

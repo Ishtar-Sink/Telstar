@@ -4,22 +4,10 @@ use ::wasapi::{
     AUDCLNT_E_UNSUPPORTED_FORMAT, HRESULT,
 };
 
+pub use crate::stream_error::StreamError;
+
 const ACCESS_DENIED: HRESULT = HRESULT(0x8007_0005_u32 as i32);
 const NOT_FOUND: HRESULT = HRESULT(0x8007_0490_u32 as i32);
-
-/// Falha em palavras que a interface pode mostrar.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StreamError(pub String);
-
-impl StreamError {
-    pub fn disconnected() -> Self {
-        Self("O dispositivo está desconectado ou desativado.".into())
-    }
-
-    pub fn stalled() -> Self {
-        Self("O dispositivo parou de responder.".into())
-    }
-}
 
 impl From<WasapiError> for StreamError {
     fn from(error: WasapiError) -> Self {
@@ -43,11 +31,5 @@ impl From<WasapiError> for StreamError {
             _ => return Self(format!("Erro de áudio do Windows ({:#010x}).", code.0)),
         };
         Self(message.into())
-    }
-}
-
-impl From<String> for StreamError {
-    fn from(message: String) -> Self {
-        Self(message)
     }
 }

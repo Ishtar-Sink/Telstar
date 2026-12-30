@@ -10,7 +10,7 @@ pub struct PortError(pub String);
 
 pub type PortResult<T> = Result<T, PortError>;
 
-/// Os três papéis em que o Windows guarda uma saída padrão.
+/// Os três papéis em que o Windows guarda uma saída padrão. O Linux tem uma só para todos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Role {
     /// O que o usuário troca na barra de tarefas; vale como "a" saída padrão.

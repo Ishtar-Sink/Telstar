@@ -100,6 +100,23 @@ impl Devices {
         }
     }
 
+    /// Troca só as funções que `other` preenche.
+    pub fn adopt(&mut self, other: Devices) {
+        let Devices { sink, monitor, stream, microphone, virtual_microphone, calls } = other;
+        for (slot, id) in [
+            (&mut self.sink, sink),
+            (&mut self.monitor, monitor),
+            (&mut self.stream, stream),
+            (&mut self.microphone, microphone),
+            (&mut self.virtual_microphone, virtual_microphone),
+            (&mut self.calls, calls),
+        ] {
+            if id.is_some() {
+                *slot = id;
+            }
+        }
+    }
+
     pub(crate) fn set(&mut self, role: DeviceRole, id: Option<DeviceId>) {
         let slot = match role {
             DeviceRole::Sink => &mut self.sink,
@@ -194,7 +211,7 @@ impl Default for OverlaySettings {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Behavior {
-    /// Autoriza o vigia a trocar a saída padrão do Windows para o cabo e a devolvê-la.
+    /// Autoriza o vigia a trocar a saída padrão do sistema para o cabo e a devolvê-la.
     pub manage_default_device: bool,
     pub start_with_windows: bool,
     /// Teto do volume das caixas quando o som volta para elas sem o motor, de 0 a 1.

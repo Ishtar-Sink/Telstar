@@ -4,10 +4,14 @@ mod autostart;
 mod commands;
 mod events;
 mod guardian;
+#[cfg(target_os = "linux")]
+mod layer_shell;
 mod logging;
 mod overlay;
 mod panel;
 mod tray;
+#[cfg(target_os = "linux")]
+mod webkit;
 mod window;
 
 use std::process::ExitCode;
@@ -27,6 +31,8 @@ fn main() -> ExitCode {
     if !asks_to_quit(std::env::args()) && guardian::hand_over() {
         return ExitCode::SUCCESS;
     }
+    #[cfg(target_os = "linux")]
+    webkit::avoid_blank_windows();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, arguments, _| answer(app, arguments)))
         .invoke_handler(commands::handler())
@@ -96,7 +102,7 @@ fn start_engine() -> SetupResult<Arc<dyn AudioEngine>> {
     Ok(Arc::new(telstar_engine::WasapiEngine::start()?))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn start_engine() -> SetupResult<Arc<dyn AudioEngine>> {
-    Err("o motor de áudio só existe no Windows".into())
+    Ok(Arc::new(telstar_engine::PipewireEngine::start()?))
 }

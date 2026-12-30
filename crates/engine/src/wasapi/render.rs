@@ -12,11 +12,11 @@ use windows_core::GUID;
 use super::{
     devices,
     error::StreamError,
-    format::{as_bytes, initialize},
+    format::initialize,
     worker::{WorkerContext, POLL_MS},
 };
 use crate::{
-    frame::{SAMPLE_RATE, SILENCE},
+    frame::{as_bytes, SAMPLE_RATE, SILENCE},
     mixer::OutputMixer,
     output_level::OutputLevel,
 };

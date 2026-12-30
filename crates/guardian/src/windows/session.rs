@@ -1,7 +1,7 @@
 //! Janela invisível que recebe o aviso de desligamento ou logoff do Windows.
 
 use std::cell::RefCell;
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -15,18 +15,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows_core::{w, Result};
 
 use crate::log;
+use crate::runtime::SessionEvent;
 
 /// O Windows encerra à força quem demora 5 s para responder.
 const FALLBACK_TIMEOUT: Duration = Duration::from_secs(3);
 /// Acima do padrão, 0x280: o vigia é avisado antes do app e devolve o som com ele ainda vivo.
 const SHUTDOWN_LEVEL: u32 = 0x300;
-
-pub enum SessionEvent {
-    /// O Windows só segue depois de `done` ou do prazo.
-    Ending { done: Sender<()> },
-    /// Outro programa cancelou o desligamento.
-    Kept,
-}
 
 type Handler = Box<dyn Fn(SessionEvent)>;
 
@@ -34,9 +28,9 @@ thread_local! {
     static HANDLER: RefCell<Option<Handler>> = const { RefCell::new(None) };
 }
 
-pub fn watch(handler: impl Fn(SessionEvent) + Send + 'static) {
+pub fn watch(handler: Box<dyn Fn(SessionEvent) + Send>) {
     let spawned = thread::Builder::new().spawn(move || {
-        HANDLER.set(Some(Box::new(handler)));
+        HANDLER.set(Some(handler));
         if let Err(error) = run_window() {
             log::write(&format!("sem aviso de desligamento: {error}"));
         }

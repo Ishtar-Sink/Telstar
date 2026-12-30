@@ -19,6 +19,9 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+signal-hook = "0.3"
+
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62"
 

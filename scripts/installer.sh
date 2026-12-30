@@ -5,8 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 target=x86_64-pc-windows-msvc
-version=$(cargo metadata --no-deps --format-version 1 \
-  | node -p 'JSON.parse(require("fs").readFileSync(0)).packages.find((it) => it.name === "telstar").version')
+version=$(scripts/version.sh)
 
 pnpm --dir app/ui build
 cargo build --release --target "$target" -p telstar-guardian
@@ -20,4 +19,3 @@ rm -rf dist/instalador
 mkdir -p dist/instalador
 cp "target/$target/release/bundle/nsis/"*-setup.exe "dist/instalador/Telstar-$version-instalador.exe"
 (cd controller/stream-dock/dist && 7z a -tzip "../../../dist/instalador/Telstar-$version-stream-dock.zip" dev.ishtarsink.telstar.sdPlugin >/dev/null)
-(cd dist/instalador && sha256sum Telstar-* > SHA256SUMS.txt)
