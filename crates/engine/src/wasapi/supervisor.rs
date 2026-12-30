@@ -133,7 +133,8 @@ impl Supervisor {
                 Worker::spawn("telstar-output", move |context| {
                     render::run(&device, session, &mixer, &dry_outs, context, || {
                         if output == Output::Monitor {
-                            routing.start_monitor(&device);
+                            let is_headphones = devices::is_headphones(&device);
+                            routing.start_monitor(&device, is_headphones);
                         }
                     })
                 })

@@ -35,6 +35,8 @@ export interface Channel {
   equalizer: Equalizer;
   /** Força do nivelador, de 0 (desligado) a 1. */
   leveling: number;
+  /** Som em volta do usuário, para programas em 5.1 ou 7.1 ouvidos em fones. */
+  surround: boolean;
 }
 
 /** Centro de cada faixa do equalizador, em Hz, a cada terço de oitava. */
@@ -142,6 +144,8 @@ export interface MixerState {
   applicationLevels: Record<string, Level>;
   /** Só os salvos pelo usuário; os prontos vêm de `getEqualizerPresets`. */
   equalizerPresets: EqualizerPreset[];
+  /** Saídas em que o usuário disse se ouve por fone; nas outras, vale `AudioDevice.headphones`. */
+  headphones: Record<string, boolean>;
   devices: Devices;
   microphone: MicrophoneProcessing;
   overlay: OverlaySettings;
@@ -152,6 +156,10 @@ export interface AudioDevice {
   id: string;
   name: string;
   direction: 'output' | 'input';
+  /** O Windows a informa como fone ou headset. */
+  headphones: boolean;
+  /** Canais do formato configurado no Windows; 0 se ele não informa. */
+  channels: number;
 }
 
 export interface AudioApplication {
@@ -219,6 +227,8 @@ export type Command =
   | { type: 'saveEqualizerPreset'; channel: string; name: string }
   | { type: 'removeEqualizerPreset'; preset: string }
   | { type: 'setLeveling'; channel: string; strength: number }
+  | { type: 'setSurround'; channel: string; enabled: boolean }
+  | { type: 'setHeadphones'; device: string; enabled: boolean }
   | { type: 'setDevice'; role: DeviceRole; device: string | null }
   | { type: 'setMicrophoneProcessing'; settings: MicrophoneProcessing }
   | { type: 'setOverlay'; settings: OverlaySettings }

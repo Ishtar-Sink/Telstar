@@ -18,17 +18,26 @@ use crate::{
 
 /// O lado de escrita de uma fonte. Ao ser solto, a fonte some das mesas e dos medidores.
 pub struct SourceFeed {
-    writers: Vec<LinkWriter>,
+    writers: Vec<(Output, LinkWriter)>,
     control: Arc<SourceControl>,
     routing: Arc<Routing>,
 }
 
 impl SourceFeed {
     pub fn write(&mut self, frames: &[Frame]) {
+        self.write_split(frames, frames);
+    }
+
+    /// Entrega um som ao usuário e outro às demais saídas. Os dois têm o mesmo tamanho.
+    pub fn write_split(&mut self, heard: &[Frame], others: &[Frame]) {
         let now = Instant::now();
-        for writer in &mut self.writers {
-            writer.write(frames, now);
+        for (output, writer) in &mut self.writers {
+            writer.write(if *output == Output::Monitor { heard } else { others }, now);
         }
+    }
+
+    pub fn is_surround(&self) -> bool {
+        self.control.surround()
     }
 
     pub fn record_gap(&self) {
@@ -80,7 +89,7 @@ impl Graph {
             let (writer, reader) = link();
             shared.diagnosis.add(kind, lane.output, &control, &reader.stats());
             if lane.port.attach(MixerInput::new(reader, control.clone(), lane.output)) {
-                writers.push(writer);
+                writers.push((lane.output, writer));
             } else {
                 tracing::error!(?kind, output = ?lane.output, "mesa cheia; fonte sem som");
             }

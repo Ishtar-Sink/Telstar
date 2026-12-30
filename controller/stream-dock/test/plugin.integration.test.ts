@@ -114,7 +114,7 @@ it("roda os ajustes do equalizador de um canal", async () => {
   }
 });
 
-it("controla um programa, o nivelador, o bloqueio e a redução de ruído", async () => {
+it("controla um programa, o nivelador, o surround, o bloqueio e a redução de ruído", async () => {
   const program = { target: "app:discord.exe" };
   const channel = { target: "game" };
   emit("willAppear", "knob-volume", "app", { settings: program });
@@ -126,6 +126,7 @@ it("controla um programa, o nivelador, o bloqueio e a redução de ruído", asyn
 
   for (const [action, settings, expected] of [
     ["leveling", channel, "Jogo\n60%"],
+    ["surround", channel, "Jogo\nSurround"],
     ["channel-lock", channel, "Jogo\nBloqueado"],
     ["microphone-processing", {}, "Ruído\nOriginal"],
   ] as const) {

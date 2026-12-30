@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     capture_plan::ProcessId,
+    dsp::surround::{SurroundFrame, SurroundRenderer},
     frame::{milliseconds, sanitize, Frame, SILENCE},
     microphone::{MicrophoneChain, MicrophoneSettings},
     microphone_test::{MicrophoneTest, TestDeck},
@@ -31,9 +32,16 @@ pub fn run_process(
 ) -> Result<(), StreamError> {
     let client = AudioClient::new_application_loopback_client(process, true).join()?;
     let session = Some(HIDDEN_SESSION);
+    let mut surround = SurroundRenderer::default();
+    let mut mixed = vec![SILENCE; MAX_PACKET];
+    let mut heard = mixed.clone();
+    // Sempre em 7.1, mesmo para quem toca em estéreo: com o cabo em 7.1, a conversão do Windows para
+    // estéreo entrega o som cerca de 13 dB mais baixo.
     // Um programa calado pode não gerar pacotes, então a falta deles não é erro.
-    read_packets(client, session, None, context, |packet, has_gap| {
-        feed.write(packet);
+    read_packets(client, session, None, context, |packet: &[SurroundFrame], has_gap| {
+        let (mixed, heard) = (&mut mixed[..packet.len()], &mut heard[..packet.len()]);
+        surround.process(packet, feed.is_surround(), mixed, heard);
+        feed.write_split(heard, mixed);
         if has_gap {
             feed.record_gap();
         }
@@ -48,7 +56,7 @@ pub fn run_device(
 ) -> Result<(), StreamError> {
     // Um cliente de captura numa saída grava o que ela toca.
     let client = devices::open(device_id)?.get_iaudioclient()?;
-    read_packets(client, Some(HIDDEN_SESSION), None, context, |packet, has_gap| {
+    read_packets(client, Some(HIDDEN_SESSION), None, context, |packet: &[Frame], has_gap| {
         feed.write(packet);
         if has_gap {
             feed.record_gap();
@@ -67,28 +75,37 @@ pub fn run_microphone(
     let client = devices::open(device_id)?.get_iaudioclient()?;
     let mut chain = MicrophoneChain::new(settings.clone());
     let mut deck = TestDeck::new(test, settings);
-    read_packets(client, None, Some(MICROPHONE_STALL_LIMIT), context, |packet, has_gap| {
-        chain.process(packet, |block| {
-            feed.write(&block.frames);
-            deck.observe_live(block);
-        });
-        deck.process(packet, |frames| test_feed.write(frames));
-        if has_gap {
-            feed.record_gap();
-        }
-    })
+    read_packets(
+        client,
+        None,
+        Some(MICROPHONE_STALL_LIMIT),
+        context,
+        |packet: &[Frame], has_gap| {
+            chain.process(packet, |block| {
+                feed.write(&block.frames);
+                deck.observe_live(block);
+            });
+            deck.process(packet, |frames| test_feed.write(frames));
+            if has_gap {
+                feed.record_gap();
+            }
+        },
+    )
 }
 
-fn read_packets(
+fn read_packets<const CHANNELS: usize>(
     mut client: AudioClient,
     session: Option<GUID>,
     stall_limit: Option<Duration>,
     context: &WorkerContext,
-    mut on_packet: impl FnMut(&[Frame], bool),
-) -> Result<(), StreamError> {
-    let ready = initialize(&mut client, Direction::Capture, session)?;
+    mut on_packet: impl FnMut(&[[f32; CHANNELS]], bool),
+) -> Result<(), StreamError>
+where
+    [f32; CHANNELS]: bytemuck::Pod,
+{
+    let ready = initialize::<CHANNELS>(&mut client, Direction::Capture, session)?;
     let reader = client.get_audiocaptureclient()?;
-    let mut buffer = vec![SILENCE; MAX_PACKET];
+    let mut buffer = vec![[0.0; CHANNELS]; MAX_PACKET];
     client.start_stream()?;
 
     let mut is_first = true;

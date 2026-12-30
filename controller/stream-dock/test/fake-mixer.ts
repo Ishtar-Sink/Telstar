@@ -137,6 +137,10 @@ function apply(state: MixerState, command: Command): void {
     state.channels.find(({ id }) => id === command.channel)!.leveling = command.strength;
     return;
   }
+  if (command.type === "setSurround") {
+    state.channels.find(({ id }) => id === command.channel)!.surround = command.enabled;
+    return;
+  }
   if (command.type === "setDevice") {
     state.devices[command.role] = command.device;
     return;

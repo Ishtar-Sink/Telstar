@@ -88,6 +88,14 @@ export function applyCommand(state: MixerState, command: Command): MixerState {
       return removePreset(state, command.preset);
     case 'setLeveling':
       return updateById(state, command.channel, { leveling: clamp(command.strength, 0, 1) });
+    case 'setSurround':
+      requireApplicationChannel(state, command.channel);
+      return updateById(state, command.channel, { surround: command.enabled });
+    case 'setHeadphones':
+      return {
+        ...state,
+        headphones: { ...state.headphones, [command.device]: command.enabled },
+      };
     case 'setDevice':
       return setDevice(state, command);
     case 'setMicrophoneProcessing':
@@ -244,6 +252,7 @@ function addChannel(state: MixerState, { name, color }: CommandOf<'addChannel'>)
     levels: levels(0.7, 0.7),
     equalizer: flatEqualizer(),
     leveling: 0,
+    surround: false,
   };
   return { ...state, channels: [...state.channels, channel] };
 }

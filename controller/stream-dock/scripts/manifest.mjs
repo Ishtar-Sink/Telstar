@@ -67,6 +67,13 @@ export function buildManifest(product, version) {
       images: ["leveling", "leveling-active"],
     },
     {
+      name: "surround",
+      label: "Surround em fones",
+      tooltip: "Liga e desliga o surround em fones de um canal.",
+      controller: "Keypad",
+      images: ["surround", "surround-active"],
+    },
+    {
       name: "microphone-processing",
       label: "Tratamento do microfone",
       tooltip: "Controla a redução de ruído e o silêncio entre falas.",

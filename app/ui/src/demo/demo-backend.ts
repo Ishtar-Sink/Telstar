@@ -25,7 +25,16 @@ import {
 } from './demo-data';
 import { createDemoMicrophoneTest } from './demo-microphone-test';
 
-const SCENARIOS = ['ready', 'first-run', 'unconfigured', 'failure', 'muted', 'many', 'simple'] as const;
+const SCENARIOS = [
+  'ready',
+  'first-run',
+  'unconfigured',
+  'failure',
+  'muted',
+  'many',
+  'simple',
+  'stereo-cable',
+] as const;
 export type DemoScenario = (typeof SCENARIOS)[number];
 
 const LATENCY_MS = 30;
@@ -122,8 +131,14 @@ function scenarioState(scenario: DemoScenario): MixerState {
 }
 
 function scenarioDevices(scenario: DemoScenario): AudioDevice[] {
-  if (scenario !== 'first-run') return DEMO_DEVICES;
-  return DEMO_DEVICES.filter((device) => !device.name.startsWith('CABLE'));
+  switch (scenario) {
+    case 'first-run':
+      return DEMO_DEVICES.filter((device) => !device.name.startsWith('CABLE'));
+    case 'stereo-cable':
+      return DEMO_DEVICES.map((device) => ({ ...device, channels: 2 }));
+    default:
+      return DEMO_DEVICES;
+  }
 }
 
 function demoStatus(state: MixerState, scenario: DemoScenario): EngineStatus {

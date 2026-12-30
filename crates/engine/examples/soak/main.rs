@@ -2,6 +2,7 @@
 //!
 //! `soak <entrada> <saída> <segundos> [microfone]`, com trechos dos nomes dos dispositivos. A
 //! entrada precisa ser um dispositivo virtual mudo: os tons de teste tocam nela em volume normal.
+//! O surround só é medido com ela configurada em 7.1.
 //! Na saída, o ganho é de cerca de -84 dBFS.
 //!
 //! O programa se abre várias vezes: um processo por tom, um para o motor e este, que captura o
@@ -25,6 +26,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match arguments.as_slice() {
         ["tone", device, frequency] => signal_process::play_tone(device, frequency.parse()?),
+        ["rear-left", device, frequency] => {
+            signal_process::play_rear_left(device, frequency.parse()?)
+        }
         ["pulse", device] => signal_process::play_pulses(device),
         ["engine", sink, output, microphone @ ..] => {
             engine_process::run(sink, output, microphone.first().copied())

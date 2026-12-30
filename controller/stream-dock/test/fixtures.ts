@@ -19,6 +19,7 @@ export function createState(): MixerState {
         levels: { monitor: level(0.7), stream: level(0.4) },
         equalizer: { preset: "flat" },
         leveling: 0,
+        surround: false,
       },
       {
         id: "mic",

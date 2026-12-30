@@ -24,6 +24,8 @@ impl AudioEngine for SilentEngine {
                 id: id.into(),
                 name: name.into(),
                 direction,
+                headphones: id == "headset",
+                channels: 2,
             })
             .into())
     }

@@ -31,6 +31,8 @@ export interface Channel {
   equalizer?: { preset: string | null };
   /** Força do nivelador, de 0 a 1. Ausente num app anterior à 0.5.0. */
   leveling?: number;
+  /** Ausente num app anterior à 0.10.0. */
+  surround?: boolean;
 }
 
 export interface EqualizerPreset {
@@ -108,5 +110,6 @@ export type Command =
   | EqualizerCommand
   | { type: "setStreamerMode"; enabled: boolean }
   | { type: "setLeveling"; channel: string; strength: number }
+  | { type: "setSurround"; channel: string; enabled: boolean }
   | { type: "setMicrophoneProcessing"; settings: MicrophoneProcessing }
   | { type: "setDevice"; role: SwitchableRole; device: string };

@@ -93,7 +93,13 @@ fn state_devices_and_applications_are_served() {
     assert_eq!(state, MixerState::default());
     assert_eq!(
         api.get("/v1/devices").json(),
-        json!([{"id": "speakers", "name": "Caixas", "direction": "output"}])
+        json!([{
+            "id": "speakers",
+            "name": "Caixas",
+            "direction": "output",
+            "headphones": false,
+            "channels": 2
+        }])
     );
     assert_eq!(
         api.get("/v1/applications").json(),

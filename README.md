@@ -18,6 +18,7 @@ Mixer de áudio para Windows 11 com canais por programa e duas mixagens independ
 | Volume por programa | Painel ao lado do relógio, sem abrir o mixer |
 | Equalizador | 31 faixas por canal e 50 ajustes prontos |
 | Nivelamento | Reduz a diferença entre trechos baixos e altos |
+| Surround em fones | Reproduz a direção dos sons de jogos e filmes em 5.1 ou 7.1 |
 | Microfone | Redução de ruído, silêncio entre falas e teste com gravação |
 | Stream Dock | Plugin para Ajazz AKP03E e MiraBox |
 | Recuperação | Se o app falhar, o som volta à saída física com o volume limitado |
@@ -44,6 +45,7 @@ O procedimento completo, com OBS e Discord, está no [guia de instalação](docs
 | [Instalação](docs/instalacao.md) | Cabos virtuais, primeira configuração, OBS, atualização e remoção |
 | [Mixer](docs/mixer.md) | Canais, mixagens, programas, bloqueio, painel e avisos na tela |
 | [Equalizador e nivelamento](docs/equalizador.md) | Faixas, ajustes prontos e nivelamento de volume |
+| [Surround em fones](docs/surround.md) | Formato do cabo, ajustes do jogo e limites |
 | [Microfone](docs/microfone.md) | Tipos de redução de ruído, limiar e teste |
 | [Chamadas](docs/chamadas.md) | Configuração para o Teams e programas semelhantes |
 | [Stream Dock](docs/stream-dock.md) | Instalação do plugin e ações disponíveis |
@@ -67,4 +69,4 @@ O procedimento completo, com OBS e Discord, está no [guia de instalação](docs
 
 ## Licença
 
-[AGPL-3.0](LICENSE). A redução de ruído avançada usa o modelo [DPDFNet](https://github.com/ceva-ip/DPDFNet), da Ceva, sob [Apache-2.0](crates/engine/models/LICENSE-dpdfnet).
+[AGPL-3.0](LICENSE). A redução de ruído avançada usa o modelo [DPDFNet](https://github.com/ceva-ip/DPDFNet), da Ceva, sob [Apache-2.0](crates/engine/models/LICENSE-dpdfnet). O surround usa as [medições KEMAR](https://sound.media.mit.edu/resources/KEMAR.html) de Bill Gardner e Keith Martin, do MIT Media Lab.

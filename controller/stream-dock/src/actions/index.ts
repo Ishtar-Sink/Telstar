@@ -9,6 +9,7 @@ import { mute } from "./mute";
 import { outputDevice } from "./output-device";
 import { setVolume } from "./set-volume";
 import { streamerMode } from "./streamer-mode";
+import { surround } from "./surround";
 
 const ACTIONS: ControllerAction[] = [
   knobVolume,
@@ -18,6 +19,7 @@ const ACTIONS: ControllerAction[] = [
   inputDevice,
   equalizer,
   leveling,
+  surround,
   microphoneProcessing,
   channelLock,
   streamerMode,

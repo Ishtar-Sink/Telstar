@@ -1,6 +1,6 @@
 # Equalizador e nivelamento
 
-Os dois ajustes pertencem ao canal e valem para as mixagens Você e Live. Para abri-los, clique no botão com o nome do ajuste atual, na faixa do canal.
+Os dois ajustes pertencem ao canal e valem para as mixagens Você e Live. A mesma tela tem o [Surround em fones](surround.md), que só age em Você. Para abri-los, clique no botão com o nome do ajuste atual, na faixa do canal.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="imagens/equalizador-escuro.png">

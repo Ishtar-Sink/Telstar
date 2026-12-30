@@ -27,6 +27,8 @@ impl AudioEngine for FakeEngine {
             id: "speakers".into(),
             name: "Caixas".into(),
             direction: DeviceDirection::Output,
+            headphones: false,
+            channels: 2,
         }])
     }
 

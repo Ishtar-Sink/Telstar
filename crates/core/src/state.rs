@@ -55,6 +55,9 @@ pub struct Channel {
     /// Quanto aproximar o som baixo do alto em cada programa: de 0 (nada) a 1 (tudo igual).
     #[serde(default)]
     pub leveling: f32,
+    /// Som em volta do usuário, só na saída que é fone e só para programas que tocam em 5.1 ou 7.1.
+    #[serde(default)]
+    pub surround: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -230,6 +233,8 @@ pub struct MixerState {
     pub devices: Devices,
     /// Volume geral de cada saída já usada para ouvir, menos a atual, que está em `master`.
     pub monitor_volumes: BTreeMap<DeviceId, f32>,
+    /// Saídas em que o usuário disse se ouve por fone. Nas outras, vale o que o sistema informa.
+    pub headphones: BTreeMap<DeviceId, bool>,
     pub microphone: MicrophoneProcessing,
     pub overlay: OverlaySettings,
     pub behavior: Behavior,
@@ -254,6 +259,7 @@ impl Default for MixerState {
             levels: MixLevels::uniform(0.7),
             equalizer: Equalizer::default(),
             leveling: 0.0,
+            surround: false,
         };
         let mut microphone_levels = MixLevels::uniform(1.0);
         // Ouvir o próprio microfone é opcional, e não a surpresa da primeira abertura.
@@ -278,6 +284,7 @@ impl Default for MixerState {
                     levels: microphone_levels,
                     equalizer: Equalizer::default(),
                     leveling: 0.0,
+                    surround: false,
                 },
             ],
             default_channel: "aux".into(),
@@ -287,6 +294,7 @@ impl Default for MixerState {
             equalizer_presets: Vec::new(),
             devices: Devices::default(),
             monitor_volumes: BTreeMap::new(),
+            headphones: BTreeMap::new(),
             microphone: MicrophoneProcessing::default(),
             overlay: OverlaySettings::default(),
             behavior: Behavior::default(),

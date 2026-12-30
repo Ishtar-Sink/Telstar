@@ -134,6 +134,16 @@ pub enum Command {
         channel: ChannelId,
         strength: f32,
     },
+    /// Som em volta do usuário nos programas do canal, quando ele ouve por fone.
+    SetSurround {
+        channel: ChannelId,
+        enabled: bool,
+    },
+    /// Diz se uma saída é fone, no lugar do que o sistema informa.
+    SetHeadphones {
+        device: DeviceId,
+        enabled: bool,
+    },
     SetDevice {
         role: DeviceRole,
         device: Option<DeviceId>,
@@ -295,6 +305,14 @@ impl MixerState {
             Command::SetLeveling { channel, strength } => {
                 let position = self.position(&channel)?;
                 self.channels[position].leveling = within(strength, SLIDER_RANGE)?;
+            }
+            Command::SetSurround { channel, enabled } => {
+                self.require_application_channel(&channel)?;
+                let position = self.position(&channel)?;
+                self.channels[position].surround = enabled;
+            }
+            Command::SetHeadphones { device, enabled } => {
+                self.headphones.insert(device, enabled);
             }
             Command::SetDevice { role: DeviceRole::Monitor, device } => self.set_monitor(device),
             Command::SetDevice { role: DeviceRole::Calls, device } => self.set_calls(device),
@@ -471,6 +489,7 @@ impl MixerState {
             levels: MixLevels::uniform(NEW_CHANNEL_VOLUME),
             equalizer: Equalizer::default(),
             leveling: 0.0,
+            surround: false,
         };
         self.channels.push(channel);
         Ok(())
@@ -771,6 +790,17 @@ mod tests {
         assert_eq!(set(3.0).unwrap(), 1.0);
         assert!(set(f32::NAN).is_err());
         assert_eq!(state.channel("game").unwrap().leveling, 0.0);
+    }
+
+    #[test]
+    fn surround_is_for_channels_that_receive_programs() {
+        let mut state = MixerState::default();
+        let surround =
+            |channel: &str| Command::SetSurround { channel: channel.into(), enabled: true };
+        state.apply(surround("game")).unwrap();
+        assert!(state.channel("game").unwrap().surround);
+        assert!(!state.channel("media").unwrap().surround);
+        assert!(state.apply(surround("mic")).is_err());
     }
 
     #[test]

@@ -12,7 +12,7 @@ interface SwitchState {
 }
 
 interface ChannelSwitch {
-  name: Extract<ActionName, "leveling" | "channel-lock">;
+  name: Extract<ActionName, "leveling" | "surround" | "channel-lock">;
   /** Quando não há o que ligar, o que a tecla mostra no lugar. */
   read(channel: Channel, settings: RawSettings, state: MixerState): SwitchState | KeyVisual;
   toggle(channel: Channel, isOn: boolean, settings: RawSettings): Command;

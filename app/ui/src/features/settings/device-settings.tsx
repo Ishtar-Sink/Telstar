@@ -1,10 +1,11 @@
-import { Button, Disclosure } from '@ishtar-sink/vega';
+import { Button, Disclosure, Switch } from '@ishtar-sink/vega';
 import { Cable } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import { useMixerActions } from '../../shared/backend-context';
 import type { AudioDevice, DeviceRole, EngineStatus, MixerState } from '../../shared/contract';
 import { PRODUCT_NAME } from '../../shared/product';
+import { usesHeadphones } from '../surround/surround-output';
 import { readDeviceRoles, suggestCables, type DeviceRoleInfo } from './device-roles';
 import { DeviceSetting } from './device-setting';
 import { SettingsGroup } from './settings-group';
@@ -47,7 +48,14 @@ export function DeviceSettings({ state, devices, status }: DeviceSettingsProps) 
   return (
     <div className={styles.section}>
       <SettingsGroup title="Dispositivos físicos">
-        {roles.filter((info) => info.isPhysical).map(setting)}
+        {roles
+          .filter((info) => info.isPhysical)
+          .map((info) => (
+            <Fragment key={info.role}>
+              {setting(info)}
+              {info.role === 'monitor' ? <HeadphonesSetting state={state} devices={devices} /> : null}
+            </Fragment>
+          ))}
       </SettingsGroup>
       <SettingsGroup
         title="Cabos virtuais"
@@ -63,5 +71,23 @@ export function DeviceSettings({ state, devices, status }: DeviceSettingsProps) 
         </Disclosure>
       </SettingsGroup>
     </div>
+  );
+}
+
+/** Corrige o Windows, que pode informar um fone como caixa de som, e o contrário. */
+function HeadphonesSetting({ state, devices }: Pick<DeviceSettingsProps, 'state' | 'devices'>) {
+  const { execute } = useMixerActions();
+  const monitor = devices.find(({ id }) => id === state.devices.monitor);
+  if (!monitor) return null;
+
+  return (
+    <Switch
+      label="Ouço por fone"
+      help="Vale para a saída selecionada. O surround só funciona em fones."
+      checked={usesHeadphones(state, monitor)}
+      onCheckedChange={(enabled) =>
+        void execute({ type: 'setHeadphones', device: monitor.id, enabled })
+      }
+    />
   );
 }

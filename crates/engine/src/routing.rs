@@ -4,7 +4,7 @@
 use std::{
     collections::BTreeMap,
     sync::{
-        atomic::{AtomicU32, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
         Arc, Mutex, MutexGuard, PoisonError,
     },
 };
@@ -106,6 +106,7 @@ pub struct SourceControl {
     equalizer: [AtomicF32; BAND_COUNT],
     equalizer_headroom: AtomicF32,
     leveling: AtomicF32,
+    surround: AtomicBool,
     peaks: [PeakMeter; 3],
     capture_gaps: AtomicU32,
 }
@@ -129,6 +130,11 @@ impl SourceControl {
     /// Força do nivelador, de 0 a 1.
     pub fn leveling(&self) -> f32 {
         self.leveling.load()
+    }
+
+    /// O usuário quer o som em volta e está de fone.
+    pub fn surround(&self) -> bool {
+        self.surround.load(Relaxed)
     }
 
     fn set_equalizer(&self, bands: &Bands) {
@@ -158,6 +164,8 @@ struct Table {
     sources: Vec<(SourceKind, Arc<SourceControl>)>,
     /// Por onde o usuário ouve de fato. Durante uma troca, ainda não é a saída escolhida.
     playing_monitor: Option<DeviceId>,
+    /// O que o sistema informa sobre ela; a escolha do usuário vale mais.
+    is_headphones: bool,
 }
 
 impl Table {
@@ -165,6 +173,7 @@ impl Table {
         if let Some(channel) = kind.channel(&self.state) {
             control.set_equalizer(&channel.equalizer.bands);
             control.leveling.store(channel.leveling);
+            control.surround.store(channel.surround && self.uses_headphones(), Relaxed);
         }
         let is_switching = self.playing_monitor != self.state.devices.monitor;
         for output in Output::ALL {
@@ -175,6 +184,11 @@ impl Table {
             }
             control.set_gain(output, gain);
         }
+    }
+
+    fn uses_headphones(&self) -> bool {
+        let Some(device) = &self.playing_monitor else { return false };
+        self.state.headphones.get(device).copied().unwrap_or(self.is_headphones)
     }
 
     fn update_all_gains(&self) {
@@ -200,9 +214,10 @@ impl Routing {
     }
 
     /// O usuário vai começar a ouvir por `device`: se é o escolhido, os ganhos valem por inteiro.
-    pub fn start_monitor(&self, device: &DeviceId) {
+    pub fn start_monitor(&self, device: &DeviceId, is_headphones: bool) {
         let mut table = self.table();
         table.playing_monitor = Some(device.clone());
+        table.is_headphones = is_headphones;
         table.update_all_gains();
     }
 
@@ -297,16 +312,16 @@ mod tests {
         set_volume(&mut state, MASTER, 1.0);
         listen_on(&mut state, "speakers");
         routing.apply(&state);
-        routing.start_monitor(&"speakers".into());
+        routing.start_monitor(&"speakers".into(), false);
         let control = routing.add_source(application("game.exe"));
         let quiet = control.gain(Output::Monitor);
 
         listen_on(&mut state, "headset");
         routing.apply(&state);
         assert_eq!(control.gain(Output::Monitor), quiet);
-        routing.start_monitor(&"speakers".into());
+        routing.start_monitor(&"speakers".into(), false);
         assert_eq!(control.gain(Output::Monitor), quiet, "a saída antiga reabriu");
-        routing.start_monitor(&"headset".into());
+        routing.start_monitor(&"headset".into(), false);
         assert!(control.gain(Output::Monitor) > quiet);
 
         listen_on(&mut state, "speakers");
@@ -361,6 +376,29 @@ mod tests {
         routing.apply(&state);
         assert_eq!(control.equalizer(), Tuning::default());
         assert_eq!(control.leveling(), 0.0);
+    }
+
+    #[test]
+    fn surround_follows_the_channel_and_the_output_in_use() {
+        let routing = Routing::default();
+        let mut state = MixerState::default();
+        let (executable, channel) = ("game.exe".into(), Some("game".into()));
+        state.apply(Command::RouteApplication { executable, channel }).unwrap();
+        state.apply(Command::SetSurround { channel: "game".into(), enabled: true }).unwrap();
+        routing.apply(&state);
+        let game = routing.add_source(application("game.exe"));
+        let music = routing.add_source(application("spotify.exe"));
+        assert!(!game.surround(), "ainda sem saída");
+
+        routing.start_monitor(&"headset".into(), true);
+        assert_eq!((game.surround(), music.surround()), (true, false));
+        routing.start_monitor(&"speakers".into(), false);
+        assert!(!game.surround());
+
+        let device = "speakers".into();
+        state.apply(Command::SetHeadphones { device, enabled: true }).unwrap();
+        routing.apply(&state);
+        assert!(game.surround(), "a escolha do usuário vale mais que a do sistema");
     }
 
     #[test]

@@ -40,7 +40,7 @@ pub fn run(
         return Ok(());
     }
     let mut client = devices::open(device_id)?.get_iaudioclient()?;
-    let ready = initialize(&mut client, Direction::Render, session)?;
+    let ready = initialize::<2>(&mut client, Direction::Render, session)?;
     let renderer = client.get_audiorenderclient()?;
     let mut block = vec![SILENCE; client.get_buffer_size()? as usize];
     let (period, _) = client.get_device_period()?;

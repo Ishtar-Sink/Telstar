@@ -11,10 +11,17 @@ import type {
   MixerState,
 } from '../shared/contract';
 
-export const DEMO_DEVICES: AudioDevice[] = [
+const COMMON_DEVICE = { headphones: false, channels: 2 };
+
+const DEVICES: (Partial<AudioDevice> & Omit<AudioDevice, keyof typeof COMMON_DEVICE>)[] = [
   { id: 'speakers', name: 'Alto-falantes (Realtek Audio)', direction: 'output' },
-  { id: 'headset', name: 'Headset (HyperX Cloud II)', direction: 'output' },
-  { id: 'cable-in', name: 'CABLE Input (VB-Audio Virtual Cable)', direction: 'output' },
+  { id: 'headset', name: 'Headset (HyperX Cloud II)', direction: 'output', headphones: true },
+  {
+    id: 'cable-in',
+    name: 'CABLE Input (VB-Audio Virtual Cable)',
+    direction: 'output',
+    channels: 8,
+  },
   { id: 'cable-a-in', name: 'CABLE-A Input (VB-Audio Cable A)', direction: 'output' },
   { id: 'cable-b-in', name: 'CABLE-B Input (VB-Audio Cable B)', direction: 'output' },
   { id: 'usb-mic', name: 'Microfone (HyperX QuadCast)', direction: 'input' },
@@ -22,6 +29,11 @@ export const DEMO_DEVICES: AudioDevice[] = [
   { id: 'cable-a-out', name: 'CABLE-A Output (VB-Audio Cable A)', direction: 'input' },
   { id: 'cable-b-out', name: 'CABLE-B Output (VB-Audio Cable B)', direction: 'input' },
 ];
+
+export const DEMO_DEVICES: AudioDevice[] = DEVICES.map((device) => ({
+  ...COMMON_DEVICE,
+  ...device,
+}));
 
 export const DEMO_APPLICATIONS: AudioApplication[] = [
   { executable: 'discord.exe', displayName: 'Discord', active: true },
@@ -109,6 +121,7 @@ export function createDemoState(): MixerState {
     levels: mix,
     equalizer: flatEqualizer(),
     leveling: 0,
+    surround: false,
   });
   const media = levels(0.45, 0.4);
   media.stream.muted = true;
@@ -131,6 +144,7 @@ export function createDemoState(): MixerState {
         levels: microphone,
         equalizer: flatEqualizer(),
         leveling: 0,
+        surround: false,
       },
     ],
     defaultChannel: 'aux',
@@ -143,6 +157,7 @@ export function createDemoState(): MixerState {
     applicationNames: {},
     applicationLevels: {},
     equalizerPresets: [],
+    headphones: {},
     devices: { ...CONFIGURED_DEVICES },
     microphone: {
       noiseSuppression: true,

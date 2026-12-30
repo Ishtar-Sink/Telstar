@@ -92,6 +92,20 @@ Até a 0.7.0, o bloqueio valia para o canal inteiro. Ao abrir um estado salvo as
 - Cada programa tem a própria medida: um alto não abaixa o outro no mesmo canal.
 - Fica antes do volume do canal, senão desfaria a escolha do usuário. O limitador da saída segura os picos.
 
+## Surround em fones
+
+`Channel::surround` liga o efeito no canal. A conversão fica em `crates/engine/src/dsp/surround.rs`, no lado da captura.
+
+- **Captura:** sempre em 8 canais, mesmo para programas em estéreo. Com o cabo em 7.1, uma captura em 2 canais recebe o som cerca de 13 dB mais baixo. Com o cabo em estéreo, os canais 3 a 8 chegam vazios.
+- **Duas saídas:** `stream` recebe a mistura em estéreo. `monitor` recebe a mistura ou o som para fones (`SourceFeed::write_split`).
+- **Fones:** cada um dos sete canais com direção passa por dois filtros de 192 amostras, um por orelha. O de graves vai igual às duas. Usa cerca de 1,4% de um núcleo por programa.
+- **Filtros:** medições KEMAR do MIT, em `crates/engine/assets`, com a origem e as mudanças descritas ao lado. Somam até 0,4 ms de atraso.
+- **Quando age:** canal ligado, saída em uso marcada como fone e programa que já tocou algo além dos dois canais frontais. A troca é gradual, em 20 ms.
+- **Fone ou caixa:** vale `MixerState::headphones` para a saída; sem escolha, o tipo que o Windows informa (`AudioDevice::headphones`).
+- `AudioDevice::channels` é o formato configurado no Windows. A tela o usa para avisar que o cabo está em estéreo.
+
+O teste `soak` mede o efeito num dispositivo real quando a entrada está em 7.1.
+
 ## Voz e teste do microfone
 
 - A redução de ruído tem três tipos, em `crates/engine/src/noise`: `light` (RNNoise, 10 ms de atraso), `advanced` (DPDFNet2, 50 ms) e `nvidia` (70 ms, na placa de vídeo). O tipo fica em `MicrophoneProcessing::suppression_model`.

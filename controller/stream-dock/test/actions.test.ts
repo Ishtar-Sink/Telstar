@@ -10,6 +10,7 @@ import { mute } from "../src/actions/mute";
 import { outputDevice } from "../src/actions/output-device";
 import { setVolume } from "../src/actions/set-volume";
 import { streamerMode } from "../src/actions/streamer-mode";
+import { surround } from "../src/actions/surround";
 import { wrapTitle } from "../src/actions/wrap-title";
 import { physicalDevices, shortDeviceName } from "../src/mixer/devices";
 import { buildOptions } from "../src/inspector-options";
@@ -196,6 +197,18 @@ describe("nivelar e bloquear o volume", () => {
     const on = createSnapshot(({ channels }) => (channels[0]!.leveling = 0.8));
     expect(leveling.render(game, on)).toEqual({ title: "Jogo\n80%", state: 1 });
     expect(leveling.press(game, on)).toEqual({ ...command, strength: 0 });
+  });
+
+  it("liga e desliga o surround e pede atualização num app antigo", () => {
+    const command = { type: "setSurround", channel: "game" };
+    expect(surround.render(game, mixer)).toEqual({ title: "Jogo\nEstéreo", state: 0 });
+    expect(surround.press(game, mixer)).toEqual({ ...command, enabled: true });
+    const on = createSnapshot(({ channels }) => (channels[0]!.surround = true));
+    expect(surround.render(game, on)).toEqual({ title: "Jogo\nSurround", state: 1 });
+    expect(surround.press(game, on)).toEqual({ ...command, enabled: false });
+    const older = createSnapshot(({ channels }) => delete channels[0]!.surround);
+    expect(surround.render(game, older).title).toBe("Atualize\no app");
+    expect(surround.press(game, older)).toBeUndefined();
   });
 
   it("bloqueia e libera", () => {

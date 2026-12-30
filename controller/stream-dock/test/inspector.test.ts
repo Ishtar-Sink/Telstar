@@ -133,7 +133,7 @@ it("oferece os programas à parte e esconde a mixagem, que não vale para eles",
   expect(mix.hidden).toBe(false);
 });
 
-it.each(["leveling", "channel-lock", "microphone-processing"])("abre a configuração de %s", (page) => {
+it.each(["leveling", "surround", "channel-lock", "microphone-processing"])("abre a configuração de %s", (page) => {
   const { form, field } = open(page);
   form.showSettings({});
   form.showOptions(OPTIONS);

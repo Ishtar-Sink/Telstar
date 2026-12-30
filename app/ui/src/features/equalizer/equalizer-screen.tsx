@@ -7,6 +7,8 @@ import type { Channel } from '../../shared/contract';
 import { useOptimisticValue } from '../../shared/hooks/use-optimistic-value';
 import { Screen } from '../../shared/ui/screen';
 import { LevelingSetting } from '../leveling/leveling-setting';
+import type { SurroundBlocker } from '../surround/surround-output';
+import { SurroundSetting } from '../surround/surround-setting';
 import { BandEditor } from './band-editor';
 import styles from './equalizer.module.css';
 import { PresetLibrary } from './preset-library';
@@ -18,6 +20,7 @@ const FLAT = 'flat';
 interface EqualizerScreenProps {
   channel: Channel;
   channels: Channel[];
+  surroundBlocker: SurroundBlocker | null;
   onChannelChange: (id: string) => void;
   onBack: () => void;
 }
@@ -25,6 +28,7 @@ interface EqualizerScreenProps {
 export function EqualizerScreen({
   channel,
   channels,
+  surroundBlocker,
   onChannelChange,
   onBack,
 }: EqualizerScreenProps) {
@@ -48,13 +52,16 @@ export function EqualizerScreen({
   return (
     <Screen title="Equalizador" aside={channelSwitch} onBack={onBack}>
       {/* A chave limpa o nome sugerido e o filtro ao trocar de canal. */}
-      <ChannelEqualizer key={channel.id} channel={channel} />
+      <ChannelEqualizer key={channel.id} channel={channel} surroundBlocker={surroundBlocker} />
     </Screen>
   );
 }
 
 /** Cada mudança vale na hora, para dar para ouvir enquanto ajusta. */
-function ChannelEqualizer({ channel }: { channel: Channel }) {
+function ChannelEqualizer({
+  channel,
+  surroundBlocker,
+}: Pick<EqualizerScreenProps, 'channel' | 'surroundBlocker'>) {
   const { execute } = useMixerActions();
   const presets = useEqualizerPresets();
   const { id, equalizer } = channel;
@@ -110,6 +117,11 @@ function ChannelEqualizer({ channel }: { channel: Channel }) {
         <section className={styles.panel} aria-label="Nivelamento">
           <LevelingSetting channel={channel} />
         </section>
+        {channel.kind === 'application' ? (
+          <section className={styles.panel} aria-label="Surround">
+            <SurroundSetting channel={channel} blocker={surroundBlocker} />
+          </section>
+        ) : null}
       </div>
       {isSaving ? (
         <SavePresetDialog

@@ -15,6 +15,7 @@ const TONES: [f64; 2] = [440.0, 1_000.0];
 const SETTLING: Duration = Duration::from_secs(4);
 const LATENCY_TEST: Duration = Duration::from_secs(10);
 const MAX_LATENCY_MS: f64 = 75.0;
+const SURROUND_TEST: Duration = Duration::from_secs(5);
 
 /// Processo auxiliar que nunca sobrevive ao teste.
 struct Helper(Child);
@@ -57,9 +58,11 @@ pub fn run(
 
     let glitches = measure_glitches(&engine, sink, Duration::from_secs(seconds));
     let latency = measure_latency(&engine, sink);
+    let surround = measure_surround(&engine, sink);
     engine.finish()?;
     glitches?;
     latency?;
+    surround?;
     println!("RESULTADO: passou");
     Ok(())
 }
@@ -72,7 +75,7 @@ fn measure_glitches(engine: &Helper, sink: &str, duration: Duration) -> Result<(
     std::thread::sleep(SETTLING);
     let detector = GlitchDetector::new(&TONES, AMPLITUDE * TEST_GAIN);
     let listen = |process, detector| {
-        Loopback::start(process, detector, |detector: &mut GlitchDetector, packet| {
+        Loopback::start(process, 0, detector, |detector: &mut GlitchDetector, packet| {
             detector.push(&packet);
         })
     };
@@ -117,7 +120,7 @@ fn measure_latency(engine: &Helper, sink: &str) -> Result<(), Box<dyn Error>> {
     let pulses = Helper::spawn(&["pulse", sink])?;
     let listen = |process, amplitude| {
         let detector = OnsetDetector::new(amplitude);
-        Loopback::start(process, detector, |detector, packet| detector.push(&packet))
+        Loopback::start(process, 0, detector, |detector, packet| detector.push(&packet))
     };
     std::thread::sleep(Duration::from_secs(2));
     let original = listen(pulses.id(), AMPLITUDE);
@@ -133,6 +136,40 @@ fn measure_latency(engine: &Helper, sink: &str) -> Result<(), Box<dyn Error>> {
     println!("{} pulsos: {lowest:.1} / {median:.1} / {highest:.1} ms", delays.len());
     if *highest > MAX_LATENCY_MS {
         return Err("atraso acima do limite".into());
+    }
+    Ok(())
+}
+
+/// O som de trás à esquerda precisa chegar às duas orelhas, e mais forte na esquerda.
+fn measure_surround(engine: &Helper, sink: &str) -> Result<(), Box<dyn Error>> {
+    let frequency = 1_000.0;
+    let rear = Helper::spawn(&["rear-left", sink, &frequency.to_string()])?;
+    std::thread::sleep(SETTLING);
+    let listen = |process, channel, amplitude| {
+        let detector = GlitchDetector::new(&[frequency], amplitude);
+        Loopback::start(process, channel, detector, |detector: &mut GlitchDetector, packet| {
+            detector.push(&packet);
+        })
+    };
+    let original = listen(rear.id(), 4, AMPLITUDE);
+    let ears = [0, 1].map(|ear| listen(engine.id(), ear, AMPLITUDE * TEST_GAIN));
+    std::thread::sleep(SURROUND_TEST);
+    let level = |loopback: Loopback<GlitchDetector>| {
+        Ok::<_, Box<dyn Error>>(loopback.finish()?.level_ranges()[0].0)
+    };
+    let original = level(original)?;
+    let [left, right] = ears.map(level);
+    let (left, right) = (left?, right?);
+
+    println!("--- surround em fones ---");
+    println!("na origem, atrás à esquerda: {original:.3}");
+    println!("orelha esquerda {left:.3}, orelha direita {right:.3}");
+    if original < 0.5 {
+        println!("entrada sem 7.1: surround não medido");
+        return Ok(());
+    }
+    if left < right * 1.8 || right < 0.1 {
+        return Err("o som de trás não chegou às orelhas como esperado".into());
     }
     Ok(())
 }

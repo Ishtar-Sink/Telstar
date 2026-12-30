@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   "input-device": { mode: "fixed", device: "", alternateDevice: "" },
   equalizer: { target: "", mode: "fixed", preset: "", presets: [] },
   leveling: { target: "", strength: 60 },
+  surround: { target: "" },
   "microphone-processing": { control: "suppression" },
   "channel-lock": { target: "", mix: "both" },
   "streamer-mode": {},

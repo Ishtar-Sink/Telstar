@@ -8,6 +8,7 @@
 | O programa aparece, mas não tem som | O som pode ser marcado como chamada. Ver [Chamadas](chamadas.md) |
 | O programa toca baixo mesmo em 100% | O volume dele no mixer do Windows se multiplica com o do Telstar. Volte-o a 100% |
 | Os sons do Windows não entram no canal Sistema | O cabo precisa ser a saída padrão. Ative **Usar o Telstar como saída padrão** |
+| O surround não tem efeito | O cabo dos programas precisa estar em 7.1, a saída precisa ser fone e o jogo precisa tocar em 5.1 ou 7.1. Ver [Surround em fones](surround.md) |
 | O volume não muda | O controle pode estar bloqueado. Clique nele com o botão direito e selecione **Desbloquear volume** |
 | O OBS não recebe som | O **Modo streamer**, no alto da janela, precisa estar ligado |
 | A transmissão tem som duplicado | O OBS está capturando outra fonte além de **CABLE-A Output** |
@@ -19,7 +20,7 @@
 
 - O som chega à saída física com cerca de 55 a 65 ms de atraso.
 - A redução de ruído acrescenta à voz de 10 a 70 ms, conforme o [tipo](microfone.md#redução-de-ruído).
-- Não há suporte a som surround.
+- O surround funciona só em fones e com programas em 5.1 ou 7.1. Nas caixas e na Live, o som é estéreo.
 - O instalador não é assinado.
 - O tipo NVIDIA continua ocupando memória durante a pausa da redução de ruído. Ela é liberada quando o Telstar reabre com outro tipo.
 

@@ -1,5 +1,13 @@
 use ::wasapi::{Device, DeviceEnumerator, DeviceState, Direction, WasapiError};
 
+use windows::{
+    core::Interface,
+    Win32::{
+        Media::Audio::{Headphones, Headset, IMMDevice, PKEY_AudioEndpoint_FormFactor},
+        System::Com::{StructuredStorage::PropVariantToUInt32, STGM_READ},
+    },
+};
+
 use telstar_core::{AudioDevice, DeviceDirection, DeviceId, EngineError};
 
 use super::{error::StreamError, worker::enter_com};
@@ -55,5 +63,30 @@ fn enumerate() -> Result<Vec<AudioDevice>, WasapiError> {
 }
 
 fn describe(device: &Device, direction: DeviceDirection) -> Result<AudioDevice, WasapiError> {
-    Ok(AudioDevice { id: device.get_id()?, name: device.get_friendlyname()?, direction })
+    Ok(AudioDevice {
+        id: device.get_id()?,
+        name: device.get_friendlyname()?,
+        direction,
+        headphones: has_headphone_form(device),
+        channels: device.get_device_format().map_or(0, |format| format.get_nchannels()),
+    })
+}
+
+/// O Windows informa a saída como fone ou headset. Quem chama já entrou no COM.
+pub fn is_headphones(id: &str) -> bool {
+    open(id).is_ok_and(|device| has_headphone_form(&device))
+}
+
+fn has_headphone_form(device: &Device) -> bool {
+    let pointer = device.as_raw();
+    // SAFETY: o ponteiro é o `IMMDevice` de `device`, emprestado durante esta função.
+    let Some(device) = (unsafe { IMMDevice::from_raw_borrowed(&pointer) }) else { return false };
+    // SAFETY: só leitura, com objetos COM válidos; o `PROPVARIANT` se libera sozinho.
+    let form = unsafe {
+        device
+            .OpenPropertyStore(STGM_READ)
+            .and_then(|properties| properties.GetValue(&PKEY_AudioEndpoint_FormFactor))
+            .and_then(|value| PropVariantToUInt32(&value))
+    };
+    form.is_ok_and(|form| [Headphones.0, Headset.0].contains(&(form as i32)))
 }

@@ -10,6 +10,8 @@ O Telstar usa cabos virtuais da [VB-Audio](https://vb-audio.com/Cable/) para rec
 | VB-CABLE A | Leva a mixagem Live ao OBS, no modo streamer | Pago, vendido com o B |
 | VB-CABLE B | Leva o microfone tratado a outros programas ou recebe chamadas | Pago, vendido com o A |
 
+Para ouvir jogos em [surround](surround.md) no fone, configure o VB-CABLE em 7.1. Os demais ficam em estéreo.
+
 O Hi-Fi Cable, gratuito, pode substituir o VB-CABLE A.
 
 Quem não transmite pode desligar o **Modo streamer**. Nesse caso bastam o VB-CABLE e, para enviar o microfone tratado a outros programas, o Hi-Fi Cable. Os dois são gratuitos.

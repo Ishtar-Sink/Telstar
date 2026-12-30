@@ -26,6 +26,7 @@ pub fn run(sink: &str, output: &str, microphone: Option<&str>) -> Result<(), Box
     let devices = engine.devices()?;
     let sink = find(&devices, DeviceDirection::Output, sink)?;
     let output = find(&devices, DeviceDirection::Output, output)?;
+    println!("motor: entrada com {} canais", sink.channels);
     let microphone =
         microphone.map(|name| find(&devices, DeviceDirection::Input, name)).transpose()?;
 
@@ -40,6 +41,7 @@ pub fn run(sink: &str, output: &str, microphone: Option<&str>) -> Result<(), Box
     check_fails(&engine, DeviceRole::Monitor)?;
     check_fails(&engine, DeviceRole::Stream)?;
 
+    state.apply(Command::SetHeadphones { device: output.id.clone(), enabled: true })?;
     // As três saídas dividem o mesmo dispositivo; só a do usuário tem ganho acima de zero.
     for role in [DeviceRole::Monitor, DeviceRole::Stream, DeviceRole::VirtualMicrophone] {
         set_device(&mut state, role, &output)?;
@@ -93,6 +95,10 @@ fn quiet_state() -> Result<MixerState, Box<dyn Error>> {
     for target in targets {
         let volume = TEST_VOLUME;
         state.apply(Command::SetVolume { target, mix: MixSelection::Both, volume })?;
+    }
+    // Ligado o tempo todo: os tons em estéreo têm que passar intactos mesmo assim.
+    for channel in TONE_CHANNELS {
+        state.apply(Command::SetSurround { channel: channel.into(), enabled: true })?;
     }
     // Outros programas que toquem na entrada caem no canal padrão e sujariam a medida.
     let default_channel = state.default_channel.clone();

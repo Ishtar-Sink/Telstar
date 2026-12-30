@@ -12,6 +12,7 @@ import { SettingsScreen, type SettingsSection } from '../settings/settings-scree
 import { FailureBanner } from '../setup/failure-banner';
 import { SetupBanner } from '../setup/setup-banner';
 import { isAudible, readFailures, readSetup } from '../setup/setup-progress';
+import { findSurroundBlocker } from '../surround/surround-output';
 import { useTheme } from '../theme/use-theme';
 import { MixerBoard } from './mixer-board';
 import styles from './mixer-window.module.css';
@@ -65,6 +66,7 @@ export function MixerWindow({ backend }: { backend: MixerBackend }) {
             <EqualizerScreen
               channel={equalized}
               channels={state.channels}
+              surroundBlocker={findSurroundBlocker(state, devices ?? [])}
               onChannelChange={openEqualizer}
               onBack={openMixer}
             />

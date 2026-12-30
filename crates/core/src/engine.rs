@@ -20,6 +20,12 @@ pub struct AudioDevice {
     pub id: DeviceId,
     pub name: String,
     pub direction: DeviceDirection,
+    /// O sistema a informa como fone ou headset.
+    #[serde(default)]
+    pub headphones: bool,
+    /// Canais do formato configurado no sistema; 0 se ele não informa.
+    #[serde(default)]
+    pub channels: u16,
 }
 
 /// Programa com sessão de áudio no cabo de entrada.

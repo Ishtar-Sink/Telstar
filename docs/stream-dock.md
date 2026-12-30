@@ -23,6 +23,7 @@ Para remover, feche o Stream Dock e apague a pasta `dev.ishtarsink.telstar.sdPlu
 | Trocar o microfone | Tecla | Seleciona um microfone ou alterna entre dois |
 | Trocar o equalizador | Tecla | Aplica um ajuste a um canal ou alterna entre os marcados |
 | Nivelar volume | Tecla | Liga e desliga o nivelamento de um canal na força escolhida |
+| Surround em fones | Tecla | Liga e desliga o surround de um canal |
 | Tratamento do microfone | Tecla | Controla a redução de ruído, o tipo dela ou o silêncio entre falas |
 | Modo streamer | Tecla | Liga e desliga a mixagem Live |
 
